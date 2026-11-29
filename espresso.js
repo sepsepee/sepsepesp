@@ -45,10 +45,15 @@ window.EspressoApp = (function () {
   let machineWriteChar = null;
   let machineCharRegistry = new Map();
   let isMachineConnected = false;
+  let wasMachinePaired = false;
+  let isMachineConnecting = false;
   let isHeaterOn = false;
   let currentMachineTemp = 25;
+  let machineState = 0x00;
   let brewMode = 'immediate';
   let isMachineSynced = false;
+  let statusPollTimer = null;
+  let machineActualCfg = { temp: 92, flow: 7, pre: 3, soak: 1, ext: 50 };
   let isMachineCfgCollapsed = false;
 
   let currentWeight = 0.0;
@@ -92,12 +97,16 @@ window.EspressoApp = (function () {
     isMachineSynced = synced;
     const badge = document.getElementById('machineSyncBadge');
     const dot = document.getElementById('machineSyncDot');
+    const txt = document.getElementById('machineSyncText');
+    if (txt) {
+      txt.textContent = `${machineActualCfg.temp}°C·유${machineActualCfg.flow}·${machineActualCfg.pre}-${machineActualCfg.soak}-${machineActualCfg.ext}s`;
+    }
     if (synced) {
-      badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 whitespace-nowrap';
+      badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-[9px] sm:text-[10px] font-bold text-emerald-300 whitespace-nowrap mono-num';
       dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] shrink-0';
     } else {
-      badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gray-800/80 border border-gray-700/70 text-[10px] font-semibold text-gray-500 whitespace-nowrap';
-      dot.className = 'w-1.5 h-1.5 rounded-full bg-gray-600 shrink-0';
+      badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/35 text-[9px] sm:text-[10px] font-semibold text-amber-300 whitespace-nowrap mono-num';
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
     }
   }
 
@@ -269,16 +278,28 @@ window.EspressoApp = (function () {
   function parseMachineStatusRx(bytes) {
     if (bytes.length >= 11 && bytes[0] === 0x7e && bytes[1] === 0x00 && bytes[4] === 0x00 && bytes[5] === 0x01) {
       const bat = bytes[6], tempC = bytes[8], state = bytes[9];
+      const prevState = machineState;
+      machineState = state;
       if (tempC > 0 && tempC < 120) {
         currentMachineTemp = tempC;
         document.getElementById('machineTempBadge').textContent = `${tempC}°C`;
       }
       if (bat >= 0 && bat <= 100) document.getElementById('machineBatteryBadge').textContent = `${bat}%`;
+
       if (isBrewing && isWaitingForHeat && state === 0x03) {
         isWaitingForHeat = false;
         brewStartTime = Date.now();
         elapsedSec = 0;
+      } else if (!isBrewing && state === 0x03 && prevState !== 0x03) {
+        // 물리 버튼으로 추출 시작 시 앱 UI/타이머 자동 연동
+        startExtraction(true);
+        window.AppCore.showToast('☕ 머신 물리 버튼 추출 시작 감지 · 연동됨');
+      } else if (isBrewing && !isWaitingForHeat && state === 0x00 && prevState === 0x03) {
+        // 물리 버튼으로 추출 정지 시 앱 UI/기록 자동 연동
+        stopExtraction(false, true);
+        window.AppCore.showToast('⏹ 머신 물리 버튼 추출 정지 감지');
       }
+
       const heatBtn = document.getElementById('heaterToggleBtn');
       if (state === 0x05 && !isHeaterOn) {
         isHeaterOn = true;
@@ -294,10 +315,10 @@ window.EspressoApp = (function () {
     }
     if (bytes.length >= 13 && bytes[0] === 0x7e && bytes[4] === 0x17) {
       const f = bytes[5], p = bytes[6], s = bytes[9], e = bytes[12];
-      if (f >= 1 && f <= 15) flowSpeed = f;
-      if (p >= 0 && p <= 10) preInfuseSec = p;
-      if (s >= 0 && s <= 10) soakSec = s;
-      if (e >= 30 && e <= 250) extractTimeSec = e;
+      if (f >= 1 && f <= 15) { flowSpeed = f; machineActualCfg.flow = f; }
+      if (p >= 0 && p <= 10) { preInfuseSec = p; machineActualCfg.pre = p; }
+      if (s >= 0 && s <= 10) { soakSec = s; machineActualCfg.soak = s; }
+      if (e >= 30 && e <= 250) { extractTimeSec = e; machineActualCfg.ext = e; }
       setMachineSyncState(true);
       updateAllDisplays();
     }
@@ -305,6 +326,8 @@ window.EspressoApp = (function () {
       const tempC = Math.round((bytes[7] - 32) / 1.8);
       if (tempC >= 80 && tempC <= 96) {
         targetTemp = tempC;
+        machineActualCfg.temp = tempC;
+        setMachineSyncState(true);
         updateAllDisplays();
       }
     }
@@ -384,36 +407,75 @@ window.EspressoApp = (function () {
     }).join('');
   }
 
+  async function bindConnectedMachine(selectedDevice) {
+    machineDevice = selectedDevice;
+    wasMachinePaired = true;
+    document.getElementById('machineStatusText').textContent = '연결 중...';
+    const server = await machineDevice.gatt.connect();
+    await scanGatt(server);
+    isMachineConnected = true;
+    document.getElementById('machineDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
+    document.getElementById('machineStatusText').textContent = machineDevice.name || '연결됨';
+    document.getElementById('connectMachineBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
+    window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
+    await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
+    await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
+    await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
+
+    clearInterval(statusPollTimer);
+    statusPollTimer = setInterval(() => {
+      if (isMachineConnected && document.visibilityState === 'visible') {
+        sendMachineCommand('7F 00 05 84 00', '상태 폴링');
+      }
+    }, 2000);
+
+    machineDevice.addEventListener('gattserverdisconnected', () => {
+      isMachineConnected = false; machineWriteChar = null; machineState = 0x00;
+      clearInterval(statusPollTimer); statusPollTimer = null;
+      document.getElementById('machineDot').className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
+      document.getElementById('machineStatusText').textContent = '연결 끊김';
+      document.getElementById('machineTempBadge').textContent = '--°C';
+      document.getElementById('machineBatteryBadge').textContent = '--%';
+      document.getElementById('connectMachineBtn').style.borderColor = '';
+      setMachineSyncState(false);
+    });
+  }
+
+  async function trySilentMachineReconnect() {
+    if (isMachineConnected || isMachineConnecting || !navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
+    isMachineConnecting = true;
+    try {
+      const devs = await navigator.bluetooth.getDevices();
+      const prefixes = ['Hi-t-', 'CM03', 'PCM03', 'CERA'];
+      const target = devs.find(d => d.name && prefixes.some(p => d.name.startsWith(p)));
+      if (!target) return false;
+      await Promise.race([
+        bindConnectedMachine(target),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
+      ]);
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      isMachineConnecting = false;
+    }
+  }
+
   async function connectMachine(smartFilter = true) {
-    if (isMachineConnected && machineDevice) { machineDevice.gatt.disconnect(); return; }
+    if (isMachineConnected && machineDevice) {
+      wasMachinePaired = false;
+      machineDevice.gatt.disconnect();
+      return;
+    }
     if (!window.AppCore.checkBluetoothAvailability()) return;
+    if (smartFilter && (await trySilentMachineReconnect())) return;
     const opts = [0xfff0, 0xffe0, 0xffe5, 0xff00, 0x180a, 0x180f, '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb'];
     try {
       const req = smartFilter
         ? { filters: [{ namePrefix: 'Hi-t-' }, { namePrefix: 'CM03' }, { namePrefix: 'PCM03' }, { namePrefix: 'CERA' }], optionalServices: opts }
         : { acceptAllDevices: true, optionalServices: opts };
-      machineDevice = await navigator.bluetooth.requestDevice(req);
-      document.getElementById('machineStatusText').textContent = '연결 중...';
-      const server = await machineDevice.gatt.connect();
-      await scanGatt(server);
-      isMachineConnected = true;
-      document.getElementById('machineDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
-      document.getElementById('machineStatusText').textContent = machineDevice.name || '연결됨';
-      document.getElementById('connectMachineBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
-      window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
-      await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
-      await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
-      await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
-
-      machineDevice.addEventListener('gattserverdisconnected', () => {
-        isMachineConnected = false; machineWriteChar = null;
-        document.getElementById('machineDot').className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
-        document.getElementById('machineStatusText').textContent = '연결 끊김';
-        document.getElementById('machineTempBadge').textContent = '--°C';
-        document.getElementById('machineBatteryBadge').textContent = '--%';
-        document.getElementById('connectMachineBtn').style.borderColor = '';
-        setMachineSyncState(false);
-      });
+      const dev = await navigator.bluetooth.requestDevice(req);
+      await bindConnectedMachine(dev);
     } catch (err) {
       if (err.name !== 'NotFoundError') window.AppCore.showToast(`머신 연결 실패: ${err.message}`);
     }
@@ -482,11 +544,11 @@ window.EspressoApp = (function () {
     }, 250);
   }
 
-  async function stopExtraction(byAutoStop = false) {
+  async function stopExtraction(byAutoStop = false, skipMachineCmd = false) {
     if (!isBrewing) return;
     isBrewing = false; isWaitingForHeat = false; isWaitingFirstDrop = false;
     clearInterval(timerInterval); clearInterval(simInterval); simInterval = null;
-    if (isMachineConnected) {
+    if (isMachineConnected && !skipMachineCmd) {
       await sendMachineCommand(brewMode === 'heatBrew' ? machineCfg.cmdHeatBrewStop : machineCfg.cmdStop, '추출 정지');
     }
     const btn = document.getElementById('brewActionBtn');
@@ -592,7 +654,11 @@ window.EspressoApp = (function () {
       activePresetIdx = null; renderCustomPresets();
       const ok1 = await sendMachineCommand(buildSetTempHex(targetTemp), `온도(${targetTemp}°C)`);
       const ok2 = await sendMachineCommand(buildSetProfileHex(flowSpeed, preInfuseSec, soakSec, extractTimeSec), '프로파일');
-      if (ok1 && ok2) { setMachineSyncState(true); window.AppCore.showToast(`✅ 머신 저장 완료`); }
+      if (ok1 && ok2) {
+        machineActualCfg = { temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec };
+        setMachineSyncState(true);
+        window.AppCore.showToast(`✅ 머신 저장 완료`);
+      }
     });
 
     document.getElementById('heaterToggleBtn').addEventListener('click', async () => {
@@ -677,6 +743,7 @@ window.EspressoApp = (function () {
   return {
     init,
     resizeChart,
+    onAppResume: () => { if (isMachineConnected) sendMachineCommand('7F 00 05 84 00', '복귀 상태 동기화'); else if (wasMachinePaired) trySilentMachineReconnect(); },
     getLogKey: () => SHOT_LOG_KEY,
     getCfg: () => machineCfg,
     setCfg: (next) => { machineCfg = { ...DEFAULT_MACHINE_CFG, ...next }; try { localStorage.setItem('cera_cm03smax_ble_cfg_v6', JSON.stringify(machineCfg)); } catch (e) {} },

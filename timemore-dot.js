@@ -16,6 +16,8 @@ window.TimemoreDot = (function () {
   let device = null;
   let cmdChar = null;
   let isConnected = false;
+  let wasPaired = false;
+  let isConnecting = false;
   let rxBuffer = [];
   const weightListeners = new Set();
 
@@ -73,25 +75,11 @@ window.TimemoreDot = (function () {
     }
   }
 
-  async function connect() {
-    if (isConnected && device) {
-      device.gatt.disconnect();
-      return;
-    }
-    if (!window.AppCore || !window.AppCore.checkBluetoothAvailability()) return;
-
-    try {
-      device = await navigator.bluetooth.requestDevice({
-        filters: [
-          { namePrefix: 'TIMEMORE' },
-          { namePrefix: 'Timemore' },
-          { services: [SERVICE_UUID] }
-        ],
-        optionalServices: [SERVICE_UUID]
-      });
-
-      document.getElementById('scaleStatusText').textContent = '연결 중...';
-      const server = await device.gatt.connect();
+  async function bindConnectedScale(selectedDevice) {
+    device = selectedDevice;
+    wasPaired = true;
+    document.getElementById('scaleStatusText').textContent = '연결 중...';
+    const server = await device.gatt.connect();
       const service = await server.getPrimaryService(SERVICE_UUID);
       const chars = await service.getCharacteristics();
 
@@ -135,15 +123,54 @@ window.TimemoreDot = (function () {
       window.AppCore.logPacket('DOT', `Timemore Dot 연결 성공 (${isDotProtocol ? 'Dot A55A' : 'Legacy'})`);
       window.AppCore.showToast('Timemore Dot 저울이 연결되었습니다.');
 
-      device.addEventListener('gattserverdisconnected', () => {
-        isConnected = false;
-        cmdChar = null;
-        document.getElementById('scaleDot').className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
-        document.getElementById('scaleStatusText').textContent = '연결 끊김';
-        document.getElementById('scaleBatteryBadge').textContent = '--%';
-        document.getElementById('connectScaleBtn').style.borderColor = '';
-        window.AppCore.logPacket('DOT', '저울 연결 해제됨');
+    device.addEventListener('gattserverdisconnected', () => {
+      isConnected = false;
+      cmdChar = null;
+      document.getElementById('scaleDot').className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
+      document.getElementById('scaleStatusText').textContent = '연결 끊김';
+      document.getElementById('scaleBatteryBadge').textContent = '--%';
+      document.getElementById('connectScaleBtn').style.borderColor = '';
+      window.AppCore.logPacket('DOT', '저울 연결 해제됨');
+    });
+  }
+
+  async function trySilentReconnect() {
+    if (isConnected || isConnecting || !navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
+    isConnecting = true;
+    try {
+      const devs = await navigator.bluetooth.getDevices();
+      const target = devs.find(d => d.name && (d.name.startsWith('TIMEMORE') || d.name.startsWith('Timemore')));
+      if (!target) return false;
+      await Promise.race([
+        bindConnectedScale(target),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
+      ]);
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      isConnecting = false;
+    }
+  }
+
+  async function connect() {
+    if (isConnected && device) {
+      wasPaired = false;
+      device.gatt.disconnect();
+      return;
+    }
+    if (!window.AppCore || !window.AppCore.checkBluetoothAvailability()) return;
+    if (await trySilentReconnect()) return;
+    try {
+      const dev = await navigator.bluetooth.requestDevice({
+        filters: [
+          { namePrefix: 'TIMEMORE' },
+          { namePrefix: 'Timemore' },
+          { services: [SERVICE_UUID] }
+        ],
+        optionalServices: [SERVICE_UUID]
       });
+      await bindConnectedScale(dev);
     } catch (err) {
       if (err.name !== 'NotFoundError') window.AppCore.showToast(`저울 연결 실패: ${err.message}`);
     }
@@ -156,6 +183,7 @@ window.TimemoreDot = (function () {
     timerStart: () => writeCmd(CMD.TIMER_START, '타이머 시작'),
     timerStop: () => writeCmd(CMD.TIMER_STOP, '타이머 정지'),
     timerReset: () => writeCmd(CMD.TIMER_RESET, '타이머 초기화'),
-    onWeight: (fn) => weightListeners.add(fn)
+    onWeight: (fn) => weightListeners.add(fn),
+    onAppResume: () => { if (wasPaired && !isConnected) trySilentReconnect(); }
   };
 })();
