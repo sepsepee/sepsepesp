@@ -1,7 +1,28 @@
 // ============================================================================
-// timemore-dot.js — Timemore Dot (TES017) 공식 BLE 드라이버 (open-scale-protocol v1.0.3)
+// timemore-dot.js — 멀티 저울 BLE 드라이버 (Timemore Dot 기본 · Bookoo 확장)
 // ============================================================================
 window.TimemoreDot = (function () {
+  const DRIVER_STORAGE_KEY = 'sepsep_scale_driver_v1';
+  const SCALE_DRIVERS = {
+    timemore_dot: {
+      id: 'timemore_dot',
+      label: 'Timemore Dot (TES017)',
+      serviceUuid: 0xfff0,
+      prefixes: ['TIMEMORE', 'Timemore']
+    },
+    bookoo_themis: {
+      id: 'bookoo_themis',
+      label: 'Bookoo Themis (Beta)',
+      serviceUuid: 0x0ffe,
+      prefixes: ['BOOKOO', 'Bookoo', 'Themis']
+    }
+  };
+  let activeDriverId = 'timemore_dot';
+  try {
+    const savedDrv = localStorage.getItem(DRIVER_STORAGE_KEY);
+    if (savedDrv && SCALE_DRIVERS[savedDrv]) activeDriverId = savedDrv;
+  } catch (e) {}
+
   const SERVICE_UUID = 0xfff0;
   const CMD = {
     TARE: new Uint8Array([0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1]),
@@ -17,6 +38,7 @@ window.TimemoreDot = (function () {
   let cmdChar = null;
   let isConnected = false;
   let wasPaired = false;
+  let lowBatWarned = false;
   let isConnecting = false;
   let rxBuffer = [];
   const weightListeners = new Set();
@@ -57,7 +79,13 @@ window.TimemoreDot = (function () {
         const pct = frame[7];
         if (pct >= 0 && pct <= 100) {
           const badge = document.getElementById('scaleBatteryBadge');
-          if (badge) badge.textContent = `${pct}%`;
+          if (badge) {
+            badge.textContent = `${pct}%`;
+            if (pct <= 20) {
+              badge.className = 'mono-num text-[11px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded-md border border-rose-500/40 shrink-0 whitespace-nowrap';
+              if (!lowBatWarned) { lowBatWarned = true; window.AppCore.showToast(`🪫 저울 배터리 부족 (${pct}%)`); }
+            }
+          }
         }
       }
     }
@@ -121,7 +149,8 @@ window.TimemoreDot = (function () {
       document.getElementById('connectScaleBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
       document.getElementById('scaleStatusText').textContent = device.name || '연결됨';
       window.AppCore.logPacket('DOT', `Timemore Dot 연결 성공 (${isDotProtocol ? 'Dot A55A' : 'Legacy'})`);
-      window.AppCore.showToast('Timemore Dot 저울이 연결되었습니다.');
+      if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
+      window.AppCore.showToast(`${SCALE_DRIVERS[activeDriverId].label} 연결되었습니다.`);
 
     device.addEventListener('gattserverdisconnected', () => {
       isConnected = false;
@@ -130,6 +159,8 @@ window.TimemoreDot = (function () {
       document.getElementById('scaleStatusText').textContent = '연결 끊김';
       document.getElementById('scaleBatteryBadge').textContent = '--%';
       document.getElementById('connectScaleBtn').style.borderColor = '';
+      lowBatWarned = false;
+      if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
       window.AppCore.logPacket('DOT', '저울 연결 해제됨');
     });
   }
@@ -184,6 +215,9 @@ window.TimemoreDot = (function () {
     timerStop: () => writeCmd(CMD.TIMER_STOP, '타이머 정지'),
     timerReset: () => writeCmd(CMD.TIMER_RESET, '타이머 초기화'),
     onWeight: (fn) => weightListeners.add(fn),
+    getDrivers: () => Object.values(SCALE_DRIVERS),
+    getDriverId: () => activeDriverId,
+    setDriverId: (id) => { if (SCALE_DRIVERS[id]) { activeDriverId = id; try { localStorage.setItem(DRIVER_STORAGE_KEY, id); } catch (e) {} } },
     onAppResume: () => { if (wasPaired && !isConnected) trySilentReconnect(); }
   };
 })();

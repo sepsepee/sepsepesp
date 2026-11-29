@@ -23,7 +23,12 @@ window.EspressoApp = (function () {
     return window.AppCore.bytesToHex(build7FCommand([0x18, f, p, s, e]));
   }
 
+  const MACHINE_DRIVERS = [
+    { id: 'cera_pcm03smax', label: 'CERA+ PCM03S Max (기본 · 0xFFF0)' },
+    { id: 'custom_ble', label: '사용자 정의 (Custom Hex 프로필)' }
+  ];
   const DEFAULT_MACHINE_CFG = {
+    driverId: 'cera_pcm03smax',
     serviceUuid: '0000fff0-0000-1000-8000-00805f9b34fb',
     writeUuid: '0000fff2-0000-1000-8000-00805f9b34fb',
     writeMode: 'withoutResponse',
@@ -91,7 +96,10 @@ window.EspressoApp = (function () {
   } catch (e) {}
 
   const SHOT_LOG_KEY = 'cera_pcm03smax_dot_shots_v1';
+  const GHOST_SHOT_KEY = 'sepsep_ghost_shot_id_v1';
   let lastAutoSavedShotId = null;
+  let preheatNotified = false;
+  let lowBatNotified = false;
 
   function setMachineSyncState(synced) {
     isMachineSynced = synced;
@@ -187,6 +195,15 @@ window.EspressoApp = (function () {
     drawChart();
   }
 
+  function getGhostShot() {
+    try {
+      const gid = Number(localStorage.getItem(GHOST_SHOT_KEY) || 0);
+      if (!gid) return null;
+      const logs = window.AppCore.getLogs(SHOT_LOG_KEY);
+      return logs.find(x => x.id === gid && Array.isArray(x.points) && x.points.length >= 2) || null;
+    } catch (e) { return null; }
+  }
+
   function drawChart() {
     const canvas = document.getElementById('shotChart');
     if (!canvas) return;
@@ -196,33 +213,133 @@ window.EspressoApp = (function () {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i <= 2; i++) {
-      const y = (h / 3) * i;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    const padL = 26;
+    const padB = 13;
+    const plotW = Math.max(40, w - padL);
+    const plotH = Math.max(24, h - padB - 4);
+
+    const lastT = chartPoints.length ? chartPoints[chartPoints.length - 1].t : 0;
+    const ghost = getGhostShot();
+    const ghostLastT = ghost && ghost.points.length ? (ghost.points[ghost.points.length - 1].t || 0) : 0;
+    const totalSpanSec = Math.max(50, extractTimeSec > 50 ? extractTimeSec : 50, lastT + 2, ghostLastT + 2);
+
+    const maxPtW = chartPoints.reduce((m, p) => Math.max(m, p.w || 0), 0);
+    const maxGhostW = ghost ? ghost.points.reduce((m, p) => Math.max(m, p.w || 0), 0) : 0;
+    const rawMaxW = Math.max(40, targetYield > 38 ? targetYield * 1.12 : 40, maxPtW > 38 ? maxPtW * 1.1 : 40, maxGhostW > 38 ? maxGhostW * 1.1 : 40);
+    const maxW = Math.ceil(rawMaxW / 10) * 10;
+
+    // 2-1. Pure shaded Extraction Stages
+    const preEndX = padL + Math.min(plotW, (preInfuseSec / totalSpanSec) * plotW);
+    const soakEndX = padL + Math.min(plotW, ((preInfuseSec + soakSec) / totalSpanSec) * plotW);
+    if (preInfuseSec > 0 && preEndX > padL + 1) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+      ctx.fillRect(padL, 0, preEndX - padL, plotH);
     }
-    const maxW = Math.max(targetYield * 1.15, 45);
-    const targetY = h - (targetYield / maxW) * (h - 12) - 6;
+    if (soakSec > 0 && soakEndX > preEndX + 1) {
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.13)';
+      ctx.fillRect(preEndX, 0, soakEndX - preEndX, plotH);
+    }
+
+    // Y-axis: 2g micro ticks, 5g soft lines, 10g major lines + numeric labels
+    ctx.font = '8px monospace';
+    ctx.textAlign = 'right';
+    const tickStep = maxW <= 60 ? 2 : 5;
+    const labelStepY = maxW <= 60 ? 10 : 20;
+    for (let g = 0; g <= maxW; g += tickStep) {
+      const y = plotH - (g / maxW) * (plotH - 6) - 2;
+      const isTen = (g % 10 === 0);
+      const isFive = (g % 5 === 0);
+      ctx.strokeStyle = isTen ? 'rgba(156,163,175,0.45)' : 'rgba(156,163,175,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(padL - (isTen ? 4 : 2), y);
+      ctx.lineTo(padL, y);
+      ctx.stroke();
+
+      if (isFive) {
+        ctx.strokeStyle = isTen ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      if (g % labelStepY === 0) {
+        ctx.fillStyle = 'rgba(156,163,175,0.78)';
+        ctx.fillText(`${g}${g === maxW ? 'g' : ''}`, padL - 5, Math.max(8, y + 3));
+      }
+    }
+
+    // X-axis 1-second micro ticks + 10s numeric labels
+    ctx.textAlign = 'center';
+    const labelStepX = totalSpanSec <= 60 ? 10 : 15;
+    for (let s = 0; s <= totalSpanSec; s++) {
+      const x = padL + (s / totalSpanSec) * plotW;
+      const isMajor = (s % 5 === 0);
+      ctx.strokeStyle = isMajor ? 'rgba(156,163,175,0.45)' : 'rgba(156,163,175,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(x, plotH);
+      ctx.lineTo(x, plotH + (isMajor ? 4 : 2));
+      ctx.stroke();
+      if (s % labelStepX === 0 || (s === 5 && totalSpanSec <= 50)) {
+        ctx.fillStyle = 'rgba(156,163,175,0.75)';
+        ctx.fillText(`${s}`, Math.min(w - 7, Math.max(padL + 4, x)), h - 2);
+      }
+    }
+    ctx.textAlign = 'left';
+
+    // Target Yield dashed line
+    const targetY = plotH - (Math.min(targetYield, maxW) / maxW) * (plotH - 6) - 2;
     ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
     ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(0, targetY); ctx.lineTo(w, targetY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, targetY); ctx.lineTo(w, targetY); ctx.stroke();
     ctx.setLineDash([]);
 
+    // Ghost Reference Curve
+    const ghostBadge = document.getElementById('ghostChartBadge');
+    if (ghostBadge) ghostBadge.classList.toggle('hidden', !ghost);
+    if (ghost) {
+      ctx.strokeStyle = 'rgba(156, 163, 175, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ghost.points.forEach((pt, idx) => {
+        const x = padL + Math.min(plotW, ((pt.t || 0) / totalSpanSec) * plotW);
+        const y = plotH - (Math.min(pt.w, maxW) / maxW) * (plotH - 6) - 2;
+        idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     if (chartPoints.length < 2) return;
+
+    // Post-start Temperature Maintenance Curve (75C ~ 100C)
+    if (chartPoints.some(p => typeof p.temp === 'number')) {
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.78)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      chartPoints.forEach((pt, idx) => {
+        const x = padL + Math.min(plotW, (pt.t / totalSpanSec) * plotW);
+        const normT = Math.max(0, Math.min(1, ((pt.temp || currentMachineTemp) - 75) / 25));
+        const y = plotH - normT * (plotH - 6) - 2;
+        idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Flow Curve
     const maxFlow = 6;
     ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.beginPath();
     chartPoints.forEach((pt, idx) => {
-      const x = (idx / Math.max(chartPoints.length - 1, 1)) * w;
-      const y = h - (Math.min(pt.f, maxFlow) / maxFlow) * (h - 12) - 6;
+      const x = padL + Math.min(plotW, (pt.t / totalSpanSec) * plotW);
+      const y = plotH - (Math.min(pt.f, maxFlow) / maxFlow) * (plotH - 6) - 2;
       idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
 
+    // Weight Curve
     ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.5; ctx.beginPath();
     chartPoints.forEach((pt, idx) => {
-      const x = (idx / Math.max(chartPoints.length - 1, 1)) * w;
-      const y = h - (Math.min(pt.w, maxW) / maxW) * (h - 12) - 6;
+      const x = padL + Math.min(plotW, (pt.t / totalSpanSec) * plotW);
+      const y = plotH - (Math.min(pt.w, maxW) / maxW) * (plotH - 6) - 2;
       idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
@@ -260,7 +377,8 @@ window.EspressoApp = (function () {
       if (!isWaitingForHeat && !isWaitingFirstDrop && currentFlow > 0.05) {
         flowSamples.push(currentFlow);
       }
-      chartPoints.push({ t: elapsedSec, w: Math.max(0, currentWeight), f: currentFlow });
+      const tFloat = (!isWaitingForHeat && !isWaitingFirstDrop && brewStartTime) ? +((Date.now() - brewStartTime) / 1000).toFixed(1) : elapsedSec;
+      chartPoints.push({ t: tFloat, w: Math.max(0, currentWeight), f: currentFlow, temp: Math.round(currentMachineTemp) });
       if (chartPoints.length > 180) chartPoints.shift();
       drawChart();
 
@@ -284,7 +402,20 @@ window.EspressoApp = (function () {
         currentMachineTemp = tempC;
         document.getElementById('machineTempBadge').textContent = `${tempC}°C`;
       }
-      if (bat >= 0 && bat <= 100) document.getElementById('machineBatteryBadge').textContent = `${bat}%`;
+      if (bat >= 0 && bat <= 100) {
+        const mb = document.getElementById('machineBatteryBadge');
+        mb.textContent = `${bat}%`;
+        if (bat <= 20) {
+          mb.className = 'mono-num text-[11px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded-md border border-rose-500/40 shrink-0 whitespace-nowrap';
+          if (!lowBatNotified) { lowBatNotified = true; window.AppCore.showToast(`🪫 머신 배터리 부족 (${bat}%)`); }
+        }
+      }
+      if ((isHeaterOn || isWaitingForHeat) && tempC >= targetTemp && !preheatNotified) {
+        preheatNotified = true;
+        window.AppCore.playAlert('done');
+        window.AppCore.showToast(`🔥 목표 수온(${targetTemp}°C) 예열 완료!`);
+      }
+      if (!isHeaterOn && !isWaitingForHeat) preheatNotified = false;
 
       if (isBrewing && isWaitingForHeat && state === 0x03) {
         isWaitingForHeat = false;
@@ -417,6 +548,7 @@ window.EspressoApp = (function () {
     document.getElementById('machineDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
     document.getElementById('machineStatusText').textContent = machineDevice.name || '연결됨';
     document.getElementById('connectMachineBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
+    if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
     window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
     await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
     await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
@@ -437,6 +569,8 @@ window.EspressoApp = (function () {
       document.getElementById('machineTempBadge').textContent = '--°C';
       document.getElementById('machineBatteryBadge').textContent = '--%';
       document.getElementById('connectMachineBtn').style.borderColor = '';
+      lowBatNotified = false;
+      if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
       setMachineSyncState(false);
     });
   }
@@ -576,7 +710,8 @@ window.EspressoApp = (function () {
       ratio: doseWeight > 0 ? `1:${(yieldVal / doseWeight).toFixed(1)}` : '1:0.0',
       temp: targetTemp, flowSpeed, preInfuse: preInfuseSec, soak: soakSec,
       firstDropSec: firstDropSec !== null ? firstDropSec : undefined,
-      avgFlow: flowSamples.length ? +(flowSamples.reduce((a, b) => a + b, 0) / flowSamples.length).toFixed(2) : undefined
+      avgFlow: flowSamples.length ? +(flowSamples.reduce((a, b) => a + b, 0) / flowSamples.length).toFixed(2) : undefined,
+      points: chartPoints.slice(0, 180).map(p => ({ t: p.t, w: +p.w.toFixed(1), f: +p.f.toFixed(1) }))
     };
   }
 
@@ -745,6 +880,10 @@ window.EspressoApp = (function () {
     resizeChart,
     onAppResume: () => { if (isMachineConnected) sendMachineCommand('7F 00 05 84 00', '복귀 상태 동기화'); else if (wasMachinePaired) trySilentMachineReconnect(); },
     getLogKey: () => SHOT_LOG_KEY,
+    getGhostKey: () => GHOST_SHOT_KEY,
+    isMachineConnected: () => isMachineConnected,
+    drawChart,
+    getMachineDrivers: () => MACHINE_DRIVERS,
     getCfg: () => machineCfg,
     setCfg: (next) => { machineCfg = { ...DEFAULT_MACHINE_CFG, ...next }; try { localStorage.setItem('cera_cm03smax_ble_cfg_v6', JSON.stringify(machineCfg)); } catch (e) {} },
     resetCfg: () => { machineCfg = { ...DEFAULT_MACHINE_CFG }; try { localStorage.removeItem('cera_cm03smax_ble_cfg_v6'); } catch (e) {} return machineCfg; },

@@ -41,7 +41,7 @@
       </div>
     </div>
     <div class="text-sm font-extrabold tracking-widest text-white">SEP'ESP</div>
-    <div class="text-[11px] text-gray-400">CERA+ PCM03S Max × Timemore Dot</div>
+    <div class="text-[11px] text-gray-400">Smart Espresso Machine × Smart Scale</div>
   </div>
 
   <!-- 공통 상단 헤더 + 탭 + 듀얼 블루투스 카드 -->
@@ -80,7 +80,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span id="machineDot" class="w-2 h-2 rounded-full bg-gray-600 shrink-0"></span>
-            <span class="text-xs font-bold text-white truncate">PCM03S Max</span>
+            <span id="machineCardTitle" class="text-xs font-bold text-white truncate">Espresso Machine</span>
           </div>
           <p id="machineStatusText" class="text-[10px] text-gray-300 mt-0.5 truncate">터치하여 연결</p>
         </div>
@@ -91,7 +91,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span id="scaleDot" class="w-2 h-2 rounded-full bg-gray-600 shrink-0"></span>
-            <span class="text-xs font-bold text-white truncate">Timemore Dot</span>
+            <span id="scaleCardTitle" class="text-xs font-bold text-white truncate">Smart Scale</span>
           </div>
           <p id="scaleStatusText" class="text-[10px] text-gray-300 mt-0.5 truncate">터치하여 연결</p>
         </div>
@@ -192,7 +192,7 @@
       </section>
 
       <!-- 2. 저울부 -->
-      <section class="panel-card rounded-2xl p-2.5 relative overflow-hidden shrink-0">
+      <section id="espScaleCard" class="panel-card rounded-2xl p-2.5 relative overflow-hidden shrink-0 transition-all">
         <div class="flex items-center justify-between gap-1 mb-1 whitespace-nowrap">
           <div class="flex items-center gap-2 shrink-0">
             <label class="flex items-center gap-1 cursor-pointer">
@@ -269,11 +269,15 @@
 
     <!-- 4. 그래프부(최하단) -->
     <section class="panel-card rounded-2xl p-2 mt-1.5 flex flex-col flex-1 min-h-0">
-      <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
-        <span class="text-[11px] font-semibold text-gray-300 whitespace-nowrap">추출 곡선</span>
-        <div class="flex items-center gap-2.5 text-[10px] whitespace-nowrap">
-          <span class="flex items-center gap-1 text-orange-400"><i class="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block"></i>무게(g)</span>
-          <span class="flex items-center gap-1 text-cyan-400"><i class="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block"></i>유속(g/s)</span>
+      <div class="flex items-center justify-between gap-1 mb-1 shrink-0 whitespace-nowrap">
+        <span class="text-[10px] sm:text-[11px] font-semibold text-gray-300 shrink-0">추출곡선</span>
+        <div class="flex items-center gap-1.5 text-[9px] sm:text-[10px] min-w-0">
+          <button id="ghostChartBadge" type="button" onclick="window.AppCore.clearGhost()" class="hidden px-1 py-0.2 rounded bg-gray-800 hover:bg-rose-500/25 text-gray-200 border border-gray-700 text-[9px] font-bold shrink-0" title="기준샷 해제">📌기준✕</button>
+          <span class="flex items-center gap-0.5 text-orange-400"><i class="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block"></i>무게</span>
+          <span class="flex items-center gap-0.5 text-cyan-400"><i class="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block"></i>유속</span>
+          <span class="flex items-center gap-0.5 text-pink-400"><i class="w-1.5 h-1.5 rounded-full bg-pink-400 inline-block"></i>수온</span>
+          <span class="flex items-center gap-0.5 text-amber-300"><i class="w-1.5 h-1.5 rounded-sm bg-amber-400/60 inline-block"></i>프리</span>
+          <span class="flex items-center gap-0.5 text-cyan-300"><i class="w-1.5 h-1.5 rounded-sm bg-cyan-400/60 inline-block"></i>대기</span>
         </div>
       </div>
       <div id="chartContainer" class="relative w-full flex-1 min-h-[4.5rem] bg-[#0a0c10] rounded-xl border border-gray-800/90 overflow-hidden">
@@ -301,12 +305,13 @@
       </div>
       <div>
         <h2 class="text-base font-extrabold text-white tracking-tight">SEP'ESP</h2>
-        <p class="text-[11px] text-gray-400 mt-0.5">CERA+ PCM03S Max × Timemore Dot Controller</p>
+        <p class="text-[11px] text-gray-400 mt-0.5">Smart Espresso Machine × Smart Scale Controller</p>
       </div>
       <div class="rounded-2xl bg-[#0c0e12] border border-gray-800 p-3 text-xs space-y-1.5 text-left">
-        <div class="flex items-center justify-between"><span class="text-gray-400">제작자</span><span class="font-bold text-white">Joseph. Y.</span></div>
-        <div class="flex items-center justify-between"><span class="text-gray-400">최종 업데이트</span><span class="mono-num font-semibold text-orange-300">2026-11-28</span></div>
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">v2026.11.29 (22:33)</span></div>
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">제작자</span><span class="font-bold text-white">Joseph. Y.</span></div>
       </div>
+      <a href="https://forms.gle/hEhPNRTR1oxREPKf8" target="_blank" rel="noopener noreferrer" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs btn-press inline-flex items-center justify-center gap-1.5">💬 사용자 의견 · 오류 제보</a>
       <p class="text-[11px] text-gray-400 font-medium">© 2026 SEP'ESP. All Rights Reserved.</p>
       <button id="closeAboutFooterBtn" type="button" class="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs btn-press">닫기</button>
     </div>
@@ -345,6 +350,16 @@
         <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-[11px]">
           <span><strong>✅ 0xFFF0 / 0xFFF2 / 0xFFF1</strong> 실측 프로토콜</span>
           <button id="allDeviceScanBtn" type="button" class="px-2 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-semibold border border-gray-700 whitespace-nowrap shrink-0 btn-press">전체 기기 탐색</button>
+        </div>
+        <div class="p-2.5 rounded-xl bg-[#0c0e12] border border-gray-800 space-y-2">
+          <div>
+            <label class="block text-gray-400 mb-1 font-semibold">에스프레소 머신 드라이버</label>
+            <select id="cfgMachineDriver" class="w-full bg-[#0b0d11] border border-gray-800 rounded-xl px-2.5 py-1.5 text-gray-200 text-[11px]"></select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1 font-semibold">블루투스 저울 드라이버</label>
+            <select id="cfgScaleDriver" class="w-full bg-[#0b0d11] border border-gray-800 rounded-xl px-2.5 py-1.5 text-gray-200 text-[11px]"></select>
+          </div>
         </div>
         <div>
           <label class="block text-gray-400 mb-1 font-semibold">BLE 쓰기 방식</label>
@@ -417,7 +432,18 @@
 
       <div id="shotLogListContainer" class="flex-1 overflow-y-auto py-3 space-y-2.5"></div>
 
+      <div id="shotCompareBox" class="hidden my-2 p-2.5 rounded-2xl bg-[#0a0c10] border border-cyan-500/40 text-[11px]"></div>
+      <div id="logChartViewer" class="hidden my-2 p-2.5 rounded-2xl bg-[#0a0c10] border border-amber-500/40 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span id="logChartTitle" class="font-bold text-amber-300 truncate">📈 저장된 추출 곡선</span>
+          <button type="button" onclick="document.getElementById('logChartViewer').classList.add('hidden')" class="text-gray-400 hover:text-white px-1 font-bold">✕</button>
+        </div>
+        <div class="w-full h-28 bg-[#07090c] rounded-xl border border-gray-800 overflow-hidden">
+          <canvas id="logDetailCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
       <div class="pt-3 border-t border-gray-800 flex flex-col gap-2">
+        <button id="compareShotsBtn" type="button" class="hidden w-full py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-xs font-bold btn-press">📊 선택한 2개 샷 비교하기</button>
         <div class="grid grid-cols-2 gap-2">
           <button id="copyShotsTextBtn" type="button" class="py-2 px-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-xs font-bold btn-press">📋 텍스트 복사</button>
           <button id="exportShotsCsvBtn" type="button" class="py-2 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-bold btn-press">📥 CSV 다운로드</button>
@@ -518,7 +544,18 @@
           container.innerHTML = `<div class="text-center py-10 text-gray-500 text-xs">저장된 ${activeLogTab === 'brewing' ? '브루잉' : '에스프레소'} 기록이 없습니다.</div>`;
           return;
         }
-        container.innerHTML = logs.map(item => `
+        const cmpBtn = document.getElementById('compareShotsBtn');
+        const cmpBox = document.getElementById('shotCompareBox');
+        if (cmpBtn) cmpBtn.classList.toggle('hidden', selectedLogIds.size !== 2);
+        if (cmpBox && selectedLogIds.size !== 2) cmpBox.classList.add('hidden');
+        const ghostId = Number(localStorage.getItem(window.EspressoApp.getGhostKey()) || 0);
+        const tastes = ['산미', '단맛', '밸런스', '쓴맛'];
+
+        container.innerHTML = logs.map(item => {
+          const isGhost = item.id === ghostId;
+          const stars = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="window.AppCore.rateLog(${item.id}, ${n})" class="text-[11px] ${(item.rating || 0) >= n ? 'text-amber-400' : 'text-gray-700'}">★</button>`).join('');
+          const tasteBtns = tastes.map(t => `<button type="button" onclick="window.AppCore.tagLog(${item.id}, '${t}')" class="px-1.5 py-0.5 rounded text-[9px] ${item.taste === t ? 'bg-orange-500/25 text-orange-300 border border-orange-500/40 font-bold' : 'bg-gray-900 text-gray-500 border border-gray-800'}">${t}</button>`).join('');
+          return `
           <div class="p-3 rounded-2xl bg-[#0c0e13] border ${selectedLogIds.has(item.id) ? 'border-cyan-500/60' : 'border-gray-800'} flex flex-col gap-2">
             <div class="flex items-start justify-between gap-2">
               <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
@@ -528,7 +565,10 @@
                   <div class="text-[10px] text-gray-500">${item.date} · ${item.temp}°C${item.type === 'espresso' ? ` · 유량 ${item.flowSpeed || 7} · 프리 ${item.preInfuse}s` : ''}${item.firstDropSec !== undefined && item.firstDropSec !== null ? ` · 첫방울 ${item.firstDropSec}s` : ''}${item.avgFlow ? ` · 평균 ${item.avgFlow}g/s` : ''}</div>
                 </div>
               </label>
-              <button type="button" onclick="window.AppCore.deleteOneLog(${item.id})" class="text-[11px] text-gray-500 hover:text-rose-400 px-1.5 shrink-0">삭제</button>
+              <div class="flex items-center gap-1 shrink-0">
+                ${Array.isArray(item.points) && item.points.length >= 2 ? `<button type="button" onclick="window.AppCore.viewLogChart(${item.id})" class="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-amber-300">📈</button><button type="button" onclick="window.AppCore.pinGhost(${item.id})" class="text-[10px] px-1.5 py-0.5 rounded ${isGhost ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 font-bold' : 'bg-gray-800 text-gray-400'}">${isGhost ? '📌해제' : '📌기준'}</button>` : ''}
+                <button type="button" onclick="window.AppCore.deleteOneLog(${item.id})" class="text-[11px] text-gray-500 hover:text-rose-400 px-1 shrink-0">삭제</button>
+              </div>
             </div>
             <div class="grid grid-cols-4 gap-1 pt-1.5 border-t border-gray-800/80 text-center text-xs">
               <div><div class="text-[10px] text-gray-500">원두→추출</div><div class="mono-num font-bold text-orange-300">${item.dose}→${item.yield}g</div></div>
@@ -536,7 +576,12 @@
               <div><div class="text-[10px] text-gray-500">시간</div><div class="mono-num font-bold text-white">${item.timeStr}</div></div>
               <div><div class="text-[10px] text-gray-500">비율</div><div class="mono-num font-bold text-emerald-400">${item.ratio}</div></div>
             </div>
-          </div>`).join('');
+            <div class="flex items-center justify-between gap-1 pt-1 border-t border-gray-800/60">
+              <div class="flex items-center gap-0.5">${stars}</div>
+              <div class="flex items-center gap-1">${tasteBtns}</div>
+            </div>
+          </div>`;
+        }).join('');
       }
 
       function switchMainTab() {
@@ -548,6 +593,21 @@
         activeLogTab = 'espresso';
         selectedLogIds.clear();
         renderLogsModal();
+      }
+
+      function updateConnectionSlimBar() {
+        const both = window.EspressoApp.isMachineConnected() && window.TimemoreDot.isConnected();
+        const ms = document.getElementById('machineStatusText');
+        const ss = document.getElementById('scaleStatusText');
+        const mb = document.getElementById('connectMachineBtn');
+        const sb = document.getElementById('connectScaleBtn');
+        if (ms) ms.classList.toggle('hidden', both);
+        if (ss) ss.classList.toggle('hidden', both);
+        [mb, sb].forEach(el => {
+          if (!el) return;
+          el.classList.toggle('py-1', both);
+          el.classList.toggle('py-2', !both);
+        });
       }
 
       function init() {
@@ -591,12 +651,19 @@
           document.getElementById('cfgCmdStop').value = cfg.cmdStop;
           document.getElementById('cfgCmdHeatOn').value = cfg.cmdHeatOn;
           document.getElementById('cfgCmdHeatOff').value = cfg.cmdHeatOff;
+          const mDrvSel = document.getElementById('cfgMachineDriver');
+          mDrvSel.innerHTML = window.EspressoApp.getMachineDrivers().map(d => `<option value="${d.id}">${d.label}</option>`).join('');
+          mDrvSel.value = cfg.driverId || 'cera_pcm03smax';
+          const drvSel = document.getElementById('cfgScaleDriver');
+          drvSel.innerHTML = window.TimemoreDot.getDrivers().map(d => `<option value="${d.id}">${d.label}</option>`).join('');
+          drvSel.value = window.TimemoreDot.getDriverId();
           document.getElementById('bleConfigModal').classList.remove('hidden');
         });
         document.getElementById('closeBleConfigBtn').addEventListener('click', () => document.getElementById('bleConfigModal').classList.add('hidden'));
         document.getElementById('clearRxLogBtn').addEventListener('click', () => { document.getElementById('packetLogBox').innerHTML = '<div>[SYSTEM] 로그 초기화됨</div>'; });
         document.getElementById('saveBleCfgBtn').addEventListener('click', () => {
           window.EspressoApp.setCfg({
+            driverId: document.getElementById('cfgMachineDriver').value,
             writeMode: document.getElementById('cfgWriteMode').value,
             serviceUuid: document.getElementById('cfgServiceUuid').value.trim(),
             writeUuid: document.getElementById('cfgWriteUuid').value.trim(),
@@ -605,6 +672,7 @@
             cmdHeatOn: document.getElementById('cfgCmdHeatOn').value.trim(),
             cmdHeatOff: document.getElementById('cfgCmdHeatOff').value.trim()
           });
+          window.TimemoreDot.setDriverId(document.getElementById('cfgScaleDriver').value);
           document.getElementById('bleConfigModal').classList.add('hidden');
           showToast('BLE 설정 저장됨');
         });
@@ -632,6 +700,22 @@
           const logs = getLogs(currentLogKey());
           selectedLogIds = e.target.checked ? new Set(logs.map(x => x.id)) : new Set();
           renderLogsModal();
+        });
+        document.getElementById('compareShotsBtn').addEventListener('click', () => {
+          const logs = getLogs(currentLogKey()).filter(x => selectedLogIds.has(x.id));
+          if (logs.length !== 2) return;
+          const [a, b] = logs;
+          const box = document.getElementById('shotCompareBox');
+          box.innerHTML = `
+            <div class="flex items-center justify-between mb-1.5 font-bold text-cyan-300"><span>📊 2샷 비교</span><button type="button" onclick="document.getElementById('shotCompareBox').classList.add('hidden')" class="text-gray-400">✕</button></div>
+            <div class="grid grid-cols-3 gap-1 text-center text-[10px]">
+              <div class="text-gray-400">항목</div><div class="font-bold text-orange-300 truncate">${a.note}</div><div class="font-bold text-cyan-300 truncate">${b.note}</div>
+              <div class="text-gray-500">추출량</div><div class="mono-num text-white">${a.dose}→${a.yield}g</div><div class="mono-num text-white">${b.dose}→${b.yield}g</div>
+              <div class="text-gray-500">시간·비율</div><div class="mono-num text-white">${a.timeStr} (${a.ratio})</div><div class="mono-num text-white">${b.timeStr} (${b.ratio})</div>
+              <div class="text-gray-500">첫방울·유속</div><div class="mono-num text-gray-200">${a.firstDropSec ?? '-'}s · ${a.avgFlow ?? '-'}g/s</div><div class="mono-num text-gray-200">${b.firstDropSec ?? '-'}s · ${b.avgFlow ?? '-'}g/s</div>
+              <div class="text-gray-500">온도·평가</div><div class="text-gray-200">${a.temp}°C ${a.rating ? '★'+a.rating : ''} ${a.taste || ''}</div><div class="text-gray-200">${b.temp}°C ${b.rating ? '★'+b.rating : ''} ${b.taste || ''}</div>
+            </div>`;
+          box.classList.remove('hidden');
         });
         document.getElementById('deleteSelectedShotsBtn').addEventListener('click', () => {
           if (selectedLogIds.size === 0) { showToast('삭제할 항목을 선택해 주세요.'); return; }
@@ -693,7 +777,48 @@
         getLogs,
         setLogs,
         toggleLogSel: (id, checked) => { if (checked) selectedLogIds.add(id); else selectedLogIds.delete(id); renderLogsModal(); },
-        deleteOneLog: (id) => { const k = currentLogKey(); selectedLogIds.delete(id); setLogs(k, getLogs(k).filter(x => x.id !== id)); renderLogsModal(); }
+        deleteOneLog: (id) => { const k = currentLogKey(); selectedLogIds.delete(id); setLogs(k, getLogs(k).filter(x => x.id !== id)); renderLogsModal(); },
+        updateConnectionSlimBar,
+        rateLog: (id, r) => { const k = currentLogKey(); const logs = getLogs(k); const it = logs.find(x => x.id === id); if (it) { it.rating = it.rating === r ? 0 : r; setLogs(k, logs); renderLogsModal(); } },
+        tagLog: (id, t) => { const k = currentLogKey(); const logs = getLogs(k); const it = logs.find(x => x.id === id); if (it) { it.taste = it.taste === t ? '' : t; setLogs(k, logs); renderLogsModal(); } },
+        pinGhost: (id) => { const gk = window.EspressoApp.getGhostKey(); const cur = Number(localStorage.getItem(gk) || 0); if (cur === id) localStorage.removeItem(gk); else localStorage.setItem(gk, String(id)); renderLogsModal(); window.EspressoApp.drawChart(); },
+        clearGhost: () => { localStorage.removeItem(window.EspressoApp.getGhostKey()); window.EspressoApp.drawChart(); showToast('📌 기준샷이 해제되었습니다.'); },
+        viewLogChart: (id) => {
+          const item = getLogs(currentLogKey()).find(x => x.id === id);
+          if (!item || !Array.isArray(item.points) || item.points.length < 2) return;
+          const box = document.getElementById('logChartViewer');
+          document.getElementById('logChartTitle').textContent = `📈 ${item.note} (${item.dose}→${item.yield}g · ${item.timeStr})`;
+          box.classList.remove('hidden');
+          setTimeout(() => {
+            const c = document.getElementById('logDetailCanvas');
+            const r = c.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const dpr = window.devicePixelRatio || 1;
+            c.width = r.width * dpr; c.height = r.height * dpr;
+            const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, r.width, r.height);
+            const padL = 22, padB = 12, pw = r.width - padL, ph = r.height - padB - 4;
+            const maxT = Math.max(50, item.points[item.points.length - 1].t + 1);
+            const maxW = Math.ceil(Math.max(40, ...item.points.map(p => p.w || 0), item.target || 0) / 10) * 10;
+            ctx.font = '8px monospace'; ctx.fillStyle = 'rgba(156,163,175,0.75)'; ctx.textAlign = 'right';
+            [0, 0.5, 1].forEach(f => {
+              const y = ph - f * (ph - 4) - 2;
+              ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(r.width, y); ctx.stroke();
+              ctx.fillText(Math.round(maxW * f), padL - 3, Math.max(8, y + 3));
+            });
+            ctx.textAlign = 'center';
+            for (let s = 0; s <= maxT; s += 10) {
+              const x = padL + (s / maxT) * pw;
+              ctx.fillText(String(s), Math.min(r.width - 7, Math.max(padL + 4, x)), r.height - 2);
+            }
+            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5; ctx.beginPath();
+            item.points.forEach((p, i) => { const x = padL + (p.t / maxT) * pw; const y = ph - (Math.min(p.f, 6) / 6) * (ph - 4) - 2; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+            ctx.stroke();
+            ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2; ctx.beginPath();
+            item.points.forEach((p, i) => { const x = padL + (p.t / maxT) * pw; const y = ph - (Math.min(p.w, maxW) / maxW) * (ph - 4) - 2; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+            ctx.stroke();
+          }, 20);
+        }
       };
     })();
 
