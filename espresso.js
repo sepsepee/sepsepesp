@@ -446,7 +446,7 @@ window.EspressoApp = (function () {
       }
       if (!isHeaterOn && !isWaitingForHeat) preheatNotified = false;
 
-      if (isBrewing && isWaitingForHeat && (state === 0x03 || (state !== 0x05 && state !== 0x00) || (tempC >= targetTemp - 1 && state !== 0x05))) {
+      if (isBrewing && isWaitingForHeat && state === 0x03) {
         isWaitingForHeat = false;
         brewStartTime = Date.now();
         elapsedSec = 0;
@@ -579,8 +579,11 @@ window.EspressoApp = (function () {
     document.getElementById('connectMachineBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
     if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
     window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
+    const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
     await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
+    await waitMs(150);
     await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
+    await waitMs(150);
     await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
 
     clearInterval(statusPollTimer);
@@ -652,15 +655,18 @@ window.EspressoApp = (function () {
     const body = document.getElementById('machineCfgBody');
     const btn = document.getElementById('toggleMachineCfgBtn');
     const summary = document.getElementById('machineCfgSummary');
+    const cc = document.getElementById('chartContainer');
     if (collapsed) {
       body.classList.add('hidden'); summary.classList.remove('hidden');
       summary.textContent = `${targetTemp}°C · 유량${flowSpeed} · 프리${preInfuseSec}s`;
       btn.textContent = '▼ 펼치기';
+      if (cc) { cc.classList.remove('h-24', 'sm:h-28'); cc.classList.add('h-36', 'sm:h-40'); }
     } else {
       body.classList.remove('hidden'); summary.classList.add('hidden');
       btn.textContent = '▲ 접기';
+      if (cc) { cc.classList.remove('h-36', 'sm:h-40'); cc.classList.add('h-24', 'sm:h-28'); }
     }
-    setTimeout(resizeChart, 50);
+    setTimeout(resizeChart, 220);
   }
 
   function sendLiveFlowThrottled(nextFlow) {
