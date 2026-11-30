@@ -105,6 +105,7 @@ window.EspressoApp = (function () {
   let trailingFlowTimer = null;
   let replayTimeline = null;
   let replayIdx = 0;
+  let lastChartPushMs = 0;
 
   function setMachineSyncState(synced) {
     isMachineSynced = synced;
@@ -445,7 +446,7 @@ window.EspressoApp = (function () {
       }
       if (!isHeaterOn && !isWaitingForHeat) preheatNotified = false;
 
-      if (isBrewing && isWaitingForHeat && (state === 0x03 || (state !== 0x05 && state !== 0x00) || (tempC >= targetTemp && state !== 0x05))) {
+      if (isBrewing && isWaitingForHeat && (state === 0x03 || (state !== 0x05 && state !== 0x00) || (tempC >= targetTemp - 1 && state !== 0x05))) {
         isWaitingForHeat = false;
         brewStartTime = Date.now();
         elapsedSec = 0;
@@ -719,7 +720,7 @@ window.EspressoApp = (function () {
     if (window.TimemoreDot.isConnected()) await window.TimemoreDot.tare();
     currentWeight = 0.0; lastWeight = 0.0;
 
-    firstDropSec = null; flowSamples = []; lastSentFlow = flowSpeed; replayIdx = 0;
+    firstDropSec = null; flowSamples = []; lastSentFlow = flowSpeed; replayIdx = 0; lastChartPushMs = 0;
     const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.remove('hidden');
     const lfd = document.getElementById('liveFlowDisplay'); if (lfd) lfd.textContent = `${flowSpeed}/15`;
     const lfs = document.getElementById('liveFlowSlider'); if (lfs) lfs.value = flowSpeed;
@@ -761,6 +762,14 @@ window.EspressoApp = (function () {
       if (elapsedSec < preInfuseSec) badge.textContent = `프리인퓨전 (${elapsedSec + 1}/${preInfuseSec}초)`;
       else if (elapsedSec < preInfuseSec + soakSec) badge.textContent = `블루밍 대기 (${elapsedSec - preInfuseSec + 1}/${soakSec}초)`;
       else badge.textContent = '본 추출 진행 중';
+      const nowMs = Date.now();
+      if (nowMs - lastChartPushMs >= 500) {
+        lastChartPushMs = nowMs;
+        const tFloat = +((nowMs - brewStartTime) / 1000).toFixed(1);
+        chartPoints.push({ t: tFloat, w: Math.max(0, currentWeight), f: currentFlow, temp: Math.round(currentMachineTemp), sf: flowSpeed });
+        if (chartPoints.length > 180) chartPoints.shift();
+        drawChart();
+      }
     }, 250);
   }
 
@@ -938,7 +947,7 @@ window.EspressoApp = (function () {
     document.getElementById('closePresetModalBtn').addEventListener('click', () => pm.classList.add('hidden'));
     document.getElementById('confirmPresetSaveBtn').addEventListener('click', () => {
       const name = document.getElementById('presetNameInput').value.trim() || `레시피 ${editingPresetIdx + 1}`;
-      customPresets[editingPresetIdx] = { name, temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec, target: targetYield, dose: doseWeight };
+      customPresets[editingPresetIdx] = { name, mode: brewMode, temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec, target: targetYield, dose: doseWeight };
       activePresetIdx = editingPresetIdx;
       try { localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets)); } catch (e) {}
       renderCustomPresets(); pm.classList.add('hidden');
@@ -1007,18 +1016,18 @@ window.EspressoApp = (function () {
       renderCustomPresets();
       window.AppCore.showToast(`✅ 공유 프리셋 [${p.name}] → P${idx + 1} 저장 완료`);
     },
-    getPresetDraft: () => ({ name: document.getElementById('presetNameInput').value.trim() || '공유 프리셋', temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec, target: targetYield, dose: doseWeight }),
+    getPresetDraft: () => ({ name: document.getElementById('presetNameInput').value.trim() || '공유 프리셋', mode: brewMode, temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec, target: targetYield, dose: doseWeight }),
     applyPreset: (idx) => {
       const p = customPresets[idx];
       if (!p) return;
-      activePresetIdx = idx; targetTemp = p.temp; flowSpeed = p.flow; preInfuseSec = p.pre; soakSec = p.soak; extractTimeSec = p.ext; targetYield = p.target; doseWeight = p.dose;
+      activePresetIdx = idx; if (p.mode) { brewMode = p.mode; updateBrewModeUi(); } targetTemp = p.temp; flowSpeed = p.flow; preInfuseSec = p.pre; soakSec = p.soak; extractTimeSec = p.ext; targetYield = p.target; doseWeight = p.dose;
       setMachineSyncState(false); updateAllDisplays(); drawChart(); renderCustomPresets();
       window.AppCore.showToast(`프리셋 [${p.name}] 불러옴`);
     },
     openPresetModal: (idx) => {
       editingPresetIdx = idx;
       document.getElementById('presetModalTitle').textContent = `프리셋 P${idx + 1} 저장`;
-      document.getElementById('presetSummaryBox').textContent = `온도 ${targetTemp}°C · 유량 ${flowSpeed} · 프리 ${preInfuseSec}s · 대기 ${soakSec}s · 추출 ${extractTimeSec}s · 도징 ${doseWeight}g → 목표 ${targetYield}g`;
+      document.getElementById('presetSummaryBox').textContent = `[${brewMode === 'heatBrew' ? '설정온도 ' + targetTemp + '°C' : '현재온도 추출'}] · 유량 ${flowSpeed} · 프리 ${preInfuseSec}s · 대기 ${soakSec}s · 추출 ${extractTimeSec}s · 도징 ${doseWeight}g → 목표 ${targetYield}g`;
       document.getElementById('presetNameInput').value = customPresets[idx] ? customPresets[idx].name : `레시피 ${idx + 1}`;
       document.getElementById('presetSaveModal').classList.remove('hidden');
     },
