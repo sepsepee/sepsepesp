@@ -445,7 +445,7 @@ window.EspressoApp = (function () {
       }
       if (!isHeaterOn && !isWaitingForHeat) preheatNotified = false;
 
-      if (isBrewing && isWaitingForHeat && state === 0x03) {
+      if (isBrewing && isWaitingForHeat && (state === 0x03 || (state !== 0x05 && state !== 0x00) || (tempC >= targetTemp && state !== 0x05))) {
         isWaitingForHeat = false;
         brewStartTime = Date.now();
         elapsedSec = 0;
@@ -583,11 +583,14 @@ window.EspressoApp = (function () {
     await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
 
     clearInterval(statusPollTimer);
+    let pollTick = 0;
     statusPollTimer = setInterval(() => {
-      if (isMachineConnected && document.visibilityState === 'visible') {
+      pollTick++;
+      if (!isMachineConnected || document.visibilityState !== 'visible') return;
+      if (isBrewing || pollTick % 2 === 0) {
         sendMachineCommand('7F 00 05 84 00', '상태 폴링');
       }
-    }, 2000);
+    }, 900);
 
     machineDevice.addEventListener('gattserverdisconnected', () => {
       isMachineConnected = false; machineWriteChar = null; machineState = 0x00;
