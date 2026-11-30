@@ -100,6 +100,11 @@ window.EspressoApp = (function () {
   let lastAutoSavedShotId = null;
   let preheatNotified = false;
   let lowBatNotified = false;
+  let lastFlowTxTime = 0;
+  let lastSentFlow = null;
+  let trailingFlowTimer = null;
+  let replayTimeline = null;
+  let replayIdx = 0;
 
   function setMachineSyncState(synced) {
     isMachineSynced = synced;
@@ -214,8 +219,9 @@ window.EspressoApp = (function () {
     ctx.clearRect(0, 0, w, h);
 
     const padL = 26;
+    const padR = 22;
     const padB = 13;
-    const plotW = Math.max(40, w - padL);
+    const plotW = Math.max(40, w - padL - padR);
     const plotH = Math.max(24, h - padB - 4);
 
     const lastT = chartPoints.length ? chartPoints[chartPoints.length - 1].t : 0;
@@ -257,7 +263,7 @@ window.EspressoApp = (function () {
 
       if (isFive) {
         ctx.strokeStyle = isTen ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
       }
       if (g % labelStepY === 0) {
         ctx.fillStyle = 'rgba(156,163,175,0.78)';
@@ -278,16 +284,27 @@ window.EspressoApp = (function () {
       ctx.stroke();
       if (s % labelStepX === 0 || (s === 5 && totalSpanSec <= 50)) {
         ctx.fillStyle = 'rgba(156,163,175,0.75)';
-        ctx.fillText(`${s}`, Math.min(w - 7, Math.max(padL + 4, x)), h - 2);
+        ctx.fillText(`${s}`, Math.min(padL + plotW - 6, Math.max(padL + 4, x)), h - 2);
       }
     }
+    // Right Y-axis: Pump Flow (0, 5, 10, 15)
     ctx.textAlign = 'left';
+    [0, 5, 10, 15].forEach((fv) => {
+      const y = plotH - (fv / 15) * (plotH - 6) - 2;
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(padL + plotW, y);
+      ctx.lineTo(padL + plotW + 3, y);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.88)';
+      ctx.fillText(`${fv}`, padL + plotW + 5, Math.max(8, y + 3));
+    });
 
     // Target Yield dashed line
     const targetY = plotH - (Math.min(targetYield, maxW) / maxW) * (plotH - 6) - 2;
     ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
     ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(padL, targetY); ctx.lineTo(w, targetY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, targetY); ctx.lineTo(padL + plotW, targetY); ctx.stroke();
     ctx.setLineDash([]);
 
     // Ghost Reference Curve
@@ -335,6 +352,17 @@ window.EspressoApp = (function () {
     });
     ctx.stroke();
 
+    // Pump Set-Flow Curve (1..15)
+    if (chartPoints.some(p => typeof p.sf === 'number')) {
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.72)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      chartPoints.forEach((pt, idx) => {
+        const x = padL + Math.min(plotW, (pt.t / totalSpanSec) * plotW);
+        const y = plotH - (Math.min(pt.sf || flowSpeed, 15) / 15) * (plotH - 6) - 2;
+        idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
     // Weight Curve
     ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.5; ctx.beginPath();
     chartPoints.forEach((pt, idx) => {
@@ -378,7 +406,7 @@ window.EspressoApp = (function () {
         flowSamples.push(currentFlow);
       }
       const tFloat = (!isWaitingForHeat && !isWaitingFirstDrop && brewStartTime) ? +((Date.now() - brewStartTime) / 1000).toFixed(1) : elapsedSec;
-      chartPoints.push({ t: tFloat, w: Math.max(0, currentWeight), f: currentFlow, temp: Math.round(currentMachineTemp) });
+      chartPoints.push({ t: tFloat, w: Math.max(0, currentWeight), f: currentFlow, temp: Math.round(currentMachineTemp), sf: flowSpeed });
       if (chartPoints.length > 180) chartPoints.shift();
       drawChart();
 
@@ -631,6 +659,54 @@ window.EspressoApp = (function () {
     setTimeout(resizeChart, 50);
   }
 
+  function sendLiveFlowThrottled(nextFlow) {
+    const f = Math.max(1, Math.min(15, Math.round(nextFlow)));
+    flowSpeed = f;
+    const disp = document.getElementById('liveFlowDisplay');
+    const sld = document.getElementById('liveFlowSlider');
+    const mainDisp = document.getElementById('flowSpeedDisplay');
+    const mainSld = document.getElementById('flowSpeedSlider');
+    if (disp) disp.textContent = `${f}/15`;
+    if (sld) sld.value = f;
+    if (mainDisp) mainDisp.textContent = `${f} / 15`;
+    if (mainSld) mainSld.value = f;
+
+    if (!isBrewing) return;
+    if (!isWaitingForHeat && !isWaitingFirstDrop && brewStartTime) {
+      const tFloat = +((Date.now() - brewStartTime) / 1000).toFixed(1);
+      chartPoints.push({ t: tFloat, w: Math.max(0, currentWeight), f: currentFlow, temp: Math.round(currentMachineTemp), sf: flowSpeed });
+      if (chartPoints.length > 180) chartPoints.shift();
+      drawChart();
+    }
+    const now = Date.now();
+    const doSend = () => {
+      if (lastSentFlow === flowSpeed) return;
+      lastSentFlow = flowSpeed;
+      lastFlowTxTime = Date.now();
+      machineActualCfg.flow = flowSpeed;
+      sendMachineCommand(buildSetProfileHex(flowSpeed, preInfuseSec, soakSec, extractTimeSec), `실시간 유량(${flowSpeed})`);
+    };
+    clearTimeout(trailingFlowTimer);
+    if (now - lastFlowTxTime >= 120) {
+      doSend();
+    } else {
+      trailingFlowTimer = setTimeout(doSend, 120 - (now - lastFlowTxTime));
+    }
+  }
+
+  function buildReplayTimelineFromPoints(pts) {
+    if (!Array.isArray(pts) || !pts.length) return null;
+    const events = [];
+    let prevF = null;
+    pts.forEach(p => {
+      if (typeof p.sf === 'number' && p.sf !== prevF) {
+        events.push({ t: Math.floor(p.t || 0), flow: p.sf });
+        prevF = p.sf;
+      }
+    });
+    return events.length > 1 ? events : null;
+  }
+
   async function startExtraction(isSim = false) {
     if (isBrewing) return;
     isBrewing = true; autoStopTriggered = false; lastAutoSavedShotId = null;
@@ -640,7 +716,10 @@ window.EspressoApp = (function () {
     if (window.TimemoreDot.isConnected()) await window.TimemoreDot.tare();
     currentWeight = 0.0; lastWeight = 0.0;
 
-    firstDropSec = null; flowSamples = [];
+    firstDropSec = null; flowSamples = []; lastSentFlow = flowSpeed; replayIdx = 0;
+    const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.remove('hidden');
+    const lfd = document.getElementById('liveFlowDisplay'); if (lfd) lfd.textContent = `${flowSpeed}/15`;
+    const lfs = document.getElementById('liveFlowSlider'); if (lfs) lfs.value = flowSpeed;
     isWaitingForHeat = (!isSim && brewMode === 'heatBrew' && isMachineConnected && currentMachineTemp < targetTemp - 1);
     isWaitingFirstDrop = document.getElementById('espFirstDropToggle').checked;
     brewStartTime = Date.now(); elapsedSec = 0;
@@ -672,6 +751,10 @@ window.EspressoApp = (function () {
       }
       elapsedSec = Math.floor((Date.now() - brewStartTime) / 1000);
       labelEl.innerHTML = `<span>⏹ 정지</span><span class="text-[11px] font-bold opacity-90">${window.AppCore.formatTime(elapsedSec)}</span>`;
+      if (replayTimeline && replayIdx < replayTimeline.length && elapsedSec >= replayTimeline[replayIdx].t) {
+        const ev = replayTimeline[replayIdx++];
+        if (ev.flow !== flowSpeed) sendLiveFlowThrottled(ev.flow);
+      }
       if (elapsedSec < preInfuseSec) badge.textContent = `프리인퓨전 (${elapsedSec + 1}/${preInfuseSec}초)`;
       else if (elapsedSec < preInfuseSec + soakSec) badge.textContent = `블루밍 대기 (${elapsedSec - preInfuseSec + 1}/${soakSec}초)`;
       else badge.textContent = '본 추출 진행 중';
@@ -682,6 +765,8 @@ window.EspressoApp = (function () {
     if (!isBrewing) return;
     isBrewing = false; isWaitingForHeat = false; isWaitingFirstDrop = false;
     clearInterval(timerInterval); clearInterval(simInterval); simInterval = null;
+    const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.add('hidden');
+    clearTimeout(trailingFlowTimer);
     if (isMachineConnected && !skipMachineCmd) {
       await sendMachineCommand(brewMode === 'heatBrew' ? machineCfg.cmdHeatBrewStop : machineCfg.cmdStop, '추출 정지');
     }
@@ -711,7 +796,7 @@ window.EspressoApp = (function () {
       temp: targetTemp, flowSpeed, preInfuse: preInfuseSec, soak: soakSec,
       firstDropSec: firstDropSec !== null ? firstDropSec : undefined,
       avgFlow: flowSamples.length ? +(flowSamples.reduce((a, b) => a + b, 0) / flowSamples.length).toFixed(2) : undefined,
-      points: chartPoints.slice(0, 180).map(p => ({ t: p.t, w: +p.w.toFixed(1), f: +p.f.toFixed(1) }))
+      points: chartPoints.slice(0, 180).map(p => ({ t: p.t, w: +p.w.toFixed(1), f: +p.f.toFixed(1), sf: p.sf }))
     };
   }
 
@@ -721,6 +806,7 @@ window.EspressoApp = (function () {
     const entry = buildShotEntry(true);
     const logs = window.AppCore.getLogs(SHOT_LOG_KEY);
     logs.unshift(entry);
+    if (logs.length > 200) { for (let i = 200; i < logs.length; i++) delete logs[i].points; }
     window.AppCore.setLogs(SHOT_LOG_KEY, logs);
     lastAutoSavedShotId = entry.id;
     document.getElementById('saveShotBtn').textContent = '메모 반영';
@@ -812,6 +898,18 @@ window.EspressoApp = (function () {
       window.AppCore.showToast('저울 영점(0.0g) 조절됨');
     });
     document.getElementById('brewActionBtn').addEventListener('click', () => isBrewing ? stopExtraction(false) : startExtraction(false));
+    const lfMinus = document.getElementById('liveFlowMinusBtn');
+    const lfPlus = document.getElementById('liveFlowPlusBtn');
+    const lfSlider = document.getElementById('liveFlowSlider');
+    if (lfMinus) lfMinus.addEventListener('click', () => sendLiveFlowThrottled(flowSpeed - 1));
+    if (lfPlus) lfPlus.addEventListener('click', () => sendLiveFlowThrottled(flowSpeed + 1));
+    if (lfSlider) {
+      lfSlider.addEventListener('input', (e) => sendLiveFlowThrottled(Number(e.target.value)));
+      lfSlider.addEventListener('change', (e) => sendLiveFlowThrottled(Number(e.target.value)));
+    }
+    document.querySelectorAll('.live-flow-quick').forEach(b => {
+      b.addEventListener('click', () => sendLiveFlowThrottled(Number(b.dataset.flow)));
+    });
     document.getElementById('resetAllBtn').addEventListener('click', () => {
       if (isBrewing) stopExtraction(false);
       elapsedSec = 0; currentFlow = 0; autoStopTriggered = false; lastAutoSavedShotId = null; chartPoints = [];
@@ -887,6 +985,26 @@ window.EspressoApp = (function () {
     getCfg: () => machineCfg,
     setCfg: (next) => { machineCfg = { ...DEFAULT_MACHINE_CFG, ...next }; try { localStorage.setItem('cera_cm03smax_ble_cfg_v6', JSON.stringify(machineCfg)); } catch (e) {} },
     resetCfg: () => { machineCfg = { ...DEFAULT_MACHINE_CFG }; try { localStorage.removeItem('cera_cm03smax_ble_cfg_v6'); } catch (e) {} return machineCfg; },
+    replayShot: (shot) => {
+      if (!shot) return;
+      if (shot.temp) targetTemp = shot.temp;
+      if (shot.flowSpeed) flowSpeed = shot.flowSpeed;
+      if (typeof shot.preInfuse === 'number') preInfuseSec = shot.preInfuse;
+      if (typeof shot.soak === 'number') soakSec = shot.soak;
+      if (shot.dose) doseWeight = shot.dose;
+      if (shot.target) targetYield = shot.target;
+      replayTimeline = buildReplayTimelineFromPoints(shot.points);
+      setMachineSyncState(false); updateAllDisplays(); drawChart();
+      window.AppCore.showToast(`🔁 [${shot.note}] 설정 불러옴${replayTimeline ? ' (가변 유량 포함)' : ''} · 추출 시작을 누르세요`);
+    },
+    importPresetToSlot: (idx, p) => {
+      if (idx < 0 || idx > 2 || !p) return;
+      customPresets[idx] = p;
+      try { localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets)); } catch (e) {}
+      renderCustomPresets();
+      window.AppCore.showToast(`✅ 공유 프리셋 [${p.name}] → P${idx + 1} 저장 완료`);
+    },
+    getPresetDraft: () => ({ name: document.getElementById('presetNameInput').value.trim() || '공유 프리셋', temp: targetTemp, flow: flowSpeed, pre: preInfuseSec, soak: soakSec, ext: extractTimeSec, target: targetYield, dose: doseWeight }),
     applyPreset: (idx) => {
       const p = customPresets[idx];
       if (!p) return;

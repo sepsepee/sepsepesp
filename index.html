@@ -252,6 +252,26 @@
       </section>
     </main>
 
+    <!-- 실시간 유량 조절 바 (추출 중에만 표시, 2줄 겹침 방지) -->
+    <div id="liveFlowBar" class="hidden mt-1.5 px-2.5 py-1.5 rounded-2xl bg-[#141720] border border-orange-500/45 flex flex-col gap-1.5 shrink-0">
+      <div class="flex items-center justify-between gap-2 whitespace-nowrap">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold text-orange-300">실시간 유량</span>
+          <span id="liveFlowDisplay" class="mono-num text-[11px] font-extrabold text-amber-300 px-1.5 py-0.5 rounded bg-gray-900 border border-gray-800">7/15</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" data-flow="3" class="live-flow-quick px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-[10px] font-bold btn-press">저3</button>
+          <button type="button" data-flow="8" class="live-flow-quick px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 text-[10px] font-bold btn-press">중8</button>
+          <button type="button" data-flow="14" class="live-flow-quick px-2 py-0.5 rounded-lg bg-orange-500/20 text-orange-300 text-[10px] font-bold btn-press">고14</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="liveFlowMinusBtn" type="button" class="w-6 h-6 rounded-lg bg-gray-800 hover:bg-gray-700 text-white font-bold text-xs btn-press shrink-0">-</button>
+        <input id="liveFlowSlider" type="range" min="1" max="15" value="7" class="flex-1 min-w-0 h-1.5 bg-gray-800 rounded-lg cursor-pointer" />
+        <button id="liveFlowPlusBtn" type="button" class="w-6 h-6 rounded-lg bg-gray-800 hover:bg-gray-700 text-white font-bold text-xs btn-press shrink-0">+</button>
+      </div>
+    </div>
+
     <!-- 3. 작동부 -->
     <footer class="mt-1.5 shrink-0">
       <div class="grid grid-cols-12 gap-1.5">
@@ -276,6 +296,7 @@
           <span class="flex items-center gap-0.5 text-orange-400"><i class="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block"></i>무게</span>
           <span class="flex items-center gap-0.5 text-cyan-400"><i class="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block"></i>유속</span>
           <span class="flex items-center gap-0.5 text-pink-400"><i class="w-1.5 h-1.5 rounded-full bg-pink-400 inline-block"></i>수온</span>
+          <span class="flex items-center gap-0.5 text-violet-400"><i class="w-1.5 h-1.5 rounded-full bg-violet-400 inline-block"></i>펌프</span>
           <span class="flex items-center gap-0.5 text-amber-300"><i class="w-1.5 h-1.5 rounded-sm bg-amber-400/60 inline-block"></i>프리</span>
           <span class="flex items-center gap-0.5 text-cyan-300"><i class="w-1.5 h-1.5 rounded-sm bg-cyan-400/60 inline-block"></i>대기</span>
         </div>
@@ -289,6 +310,20 @@
         <button id="simEspressoBtn" type="button" class="px-2 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold whitespace-nowrap shrink-0 btn-press">시뮬</button>
       </div>
     </section>
+  </div>
+
+  <!-- 공유 레시피 슬롯 선택 모달 -->
+  <div id="shareImportModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel-card rounded-3xl max-w-sm w-full p-5 border border-gray-700 flex flex-col gap-3 text-center">
+      <h2 class="text-sm font-bold text-white">📥 공유받은 레시피 저장</h2>
+      <p id="shareImportDesc" class="text-xs text-gray-300"></p>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-slot="0" class="share-slot-btn py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 font-bold text-xs btn-press">슬롯 1</button>
+        <button type="button" data-slot="1" class="share-slot-btn py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 font-bold text-xs btn-press">슬롯 2</button>
+        <button type="button" data-slot="2" class="share-slot-btn py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 font-bold text-xs btn-press">슬롯 3</button>
+      </div>
+      <button type="button" onclick="document.getElementById('shareImportModal').classList.add('hidden')" class="w-full py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">취소</button>
+    </div>
   </div>
 
   <!-- 앱 정보 모달 -->
@@ -308,10 +343,14 @@
         <p class="text-[11px] text-gray-400 mt-0.5">Smart Espresso Machine × Smart Scale Controller</p>
       </div>
       <div class="rounded-2xl bg-[#0c0e12] border border-gray-800 p-3 text-xs space-y-1.5 text-left">
-        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">v2026.11.29 (22:33)</span></div>
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">202611301009</span></div>
         <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">제작자</span><span class="font-bold text-white">Joseph. Y.</span></div>
       </div>
-      <a href="https://forms.gle/hEhPNRTR1oxREPKf8" target="_blank" rel="noopener noreferrer" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs btn-press inline-flex items-center justify-center gap-1.5">💬 사용자 의견 · 오류 제보</a>
+      <div class="grid grid-cols-2 gap-1.5">
+        <a href="./guide.html" target="_blank" rel="noopener noreferrer" class="py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 font-bold text-xs btn-press inline-flex items-center justify-center gap-1">📖 사용 설명서</a>
+        <a href="https://forms.gle/hEhPNRTR1oxREPKf8" target="_blank" rel="noopener noreferrer" class="py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs btn-press inline-flex items-center justify-center gap-1">💬 의견 제보</a>
+      </div>
+      <p class="text-[10px] text-gray-500 leading-relaxed bg-[#0c0e12] rounded-xl p-2 border border-gray-800/80 text-left">※ 본 앱은 제조사 공식 앱이 아닌 <strong>비공식 서드파티 컨트롤러</strong>입니다. 사용으로 인한 기기 오작동 및 제조사 보증(A/S) 제외에 대한 책임은 사용자 본인에게 있습니다.</p>
       <p class="text-[11px] text-gray-400 font-medium">© 2026 SEP'ESP. All Rights Reserved.</p>
       <button id="closeAboutFooterBtn" type="button" class="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs btn-press">닫기</button>
     </div>
@@ -331,6 +370,7 @@
       </div>
       <div class="flex gap-2 pt-1">
         <button id="clearPresetSlotBtn" type="button" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs font-semibold btn-press">비우기</button>
+        <button id="sharePresetBtn" type="button" class="px-2.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold btn-press">🔗 공유</button>
         <button id="confirmPresetSaveBtn" type="button" class="flex-1 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-gray-950 font-bold text-xs btn-press">저장하기</button>
       </div>
     </div>
@@ -580,6 +620,10 @@
               <div class="flex items-center gap-0.5">${stars}</div>
               <div class="flex items-center gap-1">${tasteBtns}</div>
             </div>
+            <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-gray-800/40">
+              ${item.type !== 'brewing' ? `<button type="button" onclick="window.AppCore.replayLog(${item.id})" class="px-2 py-0.5 rounded bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/35 text-[10px] font-bold">🔁 재연</button>` : ''}
+              <button type="button" onclick="window.AppCore.shareLog(${item.id})" class="px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold">🔗 공유</button>
+            </div>
           </div>`;
         }).join('');
       }
@@ -608,6 +652,55 @@
           el.classList.toggle('py-1', both);
           el.classList.toggle('py-2', !both);
         });
+      }
+
+      function encodeShareUrl(payload) {
+        const json = JSON.stringify(payload);
+        const b64 = btoa(unescape(encodeURIComponent(json)));
+        const baseUrl = location.href.split('?')[0].split('#')[0];
+        return `${baseUrl}?share=${encodeURIComponent(b64)}`;
+      }
+
+      async function copyTextSafe(txt, okMsg) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+          else { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); }
+          showToast(okMsg);
+        } catch (e) { showToast('링크 복사에 실패했습니다.'); }
+      }
+
+      function handleIncomingShare() {
+        try {
+          const params = new URLSearchParams(location.search);
+          const raw = params.get('share');
+          if (!raw) return;
+          const payload = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(raw)))));
+          history.replaceState(null, '', location.pathname);
+          if (!payload || !payload.kind) return;
+          if (payload.kind === 'shot' && payload.data) {
+            const logs = getLogs(window.EspressoApp.getLogKey());
+            const copy = { ...payload.data, id: Date.now() };
+            logs.unshift(copy);
+            setLogs(window.EspressoApp.getLogKey(), logs);
+            showToast(`📥 공유 샷 [${copy.note}]이 기록에 추가되었습니다!`);
+          } else if ((payload.kind === 'preset' || payload.kind === 'brew_recipe') && payload.data) {
+            if (payload.kind === 'brew_recipe' && !window.BrewingApp) {
+              showToast('⚠️ 브루잉 레시피는 SEP\'ESP_BREW에서 불러올 수 있습니다.');
+              return;
+            }
+            const m = document.getElementById('shareImportModal');
+            document.getElementById('shareImportDesc').textContent = `[${payload.data.name}]을 저장할 슬롯을 선택하세요.`;
+            m.querySelectorAll('.share-slot-btn').forEach(b => {
+              b.onclick = () => {
+                const idx = Number(b.dataset.slot);
+                if (payload.kind === 'preset') window.EspressoApp.importPresetToSlot(idx, payload.data);
+                else window.BrewingApp.importRecipeToSlot(idx, payload.data);
+                m.classList.add('hidden');
+              };
+            });
+            m.classList.remove('hidden');
+          }
+        } catch (e) {}
       }
 
       function init() {
@@ -752,6 +845,11 @@
 
         window.EspressoApp.init();
         updateTotalLogBadge();
+        document.getElementById('sharePresetBtn').addEventListener('click', () => {
+          const url = encodeShareUrl({ kind: 'preset', data: window.EspressoApp.getPresetDraft() });
+          copyTextSafe(url, '🔗 에스프레소 프리셋 공유 링크가 복사되었습니다!');
+        });
+        handleIncomingShare();
         const reqWL = () => { try { if ('wakeLock' in navigator) navigator.wakeLock.request('screen'); } catch (e) {} };
         reqWL();
         document.addEventListener('visibilitychange', () => {
@@ -783,6 +881,18 @@
         tagLog: (id, t) => { const k = currentLogKey(); const logs = getLogs(k); const it = logs.find(x => x.id === id); if (it) { it.taste = it.taste === t ? '' : t; setLogs(k, logs); renderLogsModal(); } },
         pinGhost: (id) => { const gk = window.EspressoApp.getGhostKey(); const cur = Number(localStorage.getItem(gk) || 0); if (cur === id) localStorage.removeItem(gk); else localStorage.setItem(gk, String(id)); renderLogsModal(); window.EspressoApp.drawChart(); },
         clearGhost: () => { localStorage.removeItem(window.EspressoApp.getGhostKey()); window.EspressoApp.drawChart(); showToast('📌 기준샷이 해제되었습니다.'); },
+        replayLog: (id) => {
+          const item = getLogs(currentLogKey()).find(x => x.id === id);
+          if (!item) return;
+          document.getElementById('shotLogModal').classList.add('hidden');
+          window.EspressoApp.replayShot(item);
+        },
+        shareLog: (id) => {
+          const item = getLogs(currentLogKey()).find(x => x.id === id);
+          if (!item) return;
+          const url = encodeShareUrl({ kind: 'shot', data: item });
+          copyTextSafe(url, `🔗 [${item.note}] 공유 링크가 복사되었습니다!`);
+        },
         viewLogChart: (id) => {
           const item = getLogs(currentLogKey()).find(x => x.id === id);
           if (!item || !Array.isArray(item.points) || item.points.length < 2) return;
@@ -797,26 +907,37 @@
             c.width = r.width * dpr; c.height = r.height * dpr;
             const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, r.width, r.height);
-            const padL = 22, padB = 12, pw = r.width - padL, ph = r.height - padB - 4;
+            const padL = 22, padR = 20, padB = 12, pw = r.width - padL - padR, ph = r.height - padB - 4;
             const maxT = Math.max(50, item.points[item.points.length - 1].t + 1);
             const maxW = Math.ceil(Math.max(40, ...item.points.map(p => p.w || 0), item.target || 0) / 10) * 10;
             ctx.font = '8px monospace'; ctx.fillStyle = 'rgba(156,163,175,0.75)'; ctx.textAlign = 'right';
             [0, 0.5, 1].forEach(f => {
               const y = ph - f * (ph - 4) - 2;
-              ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(r.width, y); ctx.stroke();
+              ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
               ctx.fillText(Math.round(maxW * f), padL - 3, Math.max(8, y + 3));
             });
             ctx.textAlign = 'center';
             for (let s = 0; s <= maxT; s += 10) {
               const x = padL + (s / maxT) * pw;
-              ctx.fillText(String(s), Math.min(r.width - 7, Math.max(padL + 4, x)), r.height - 2);
+              ctx.fillText(String(s), Math.min(padL + pw - 6, Math.max(padL + 4, x)), r.height - 2);
             }
             ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5; ctx.beginPath();
             item.points.forEach((p, i) => { const x = padL + (p.t / maxT) * pw; const y = ph - (Math.min(p.f, 6) / 6) * (ph - 4) - 2; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
             ctx.stroke();
+            if (item.points.some(p => typeof p.sf === 'number')) {
+              ctx.strokeStyle = 'rgba(167, 139, 250, 0.8)'; ctx.lineWidth = 1.5; ctx.beginPath();
+              item.points.forEach((p, i) => { const x = padL + (p.t / maxT) * pw; const y = ph - (Math.min(p.sf || 7, 15) / 15) * (ph - 4) - 2; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+              ctx.stroke();
+            }
             ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2; ctx.beginPath();
             item.points.forEach((p, i) => { const x = padL + (p.t / maxT) * pw; const y = ph - (Math.min(p.w, maxW) / maxW) * (ph - 4) - 2; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
             ctx.stroke();
+            ctx.textAlign = 'left'; ctx.font = '8px monospace';
+            [0, 5, 10, 15].forEach(fv => {
+              const y = ph - (fv / 15) * (ph - 4) - 2;
+              ctx.fillStyle = 'rgba(167, 139, 250, 0.85)';
+              ctx.fillText(String(fv), padL + pw + 4, Math.max(8, y + 3));
+            });
           }, 20);
         }
       };
