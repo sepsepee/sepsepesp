@@ -105,6 +105,8 @@ window.EspressoApp = (function () {
   let trailingFlowTimer = null;
   let replayTimeline = null;
   let replayIdx = 0;
+  let replayTargetSec = null;
+  let isReplayRun = false;
   let lastChartPushMs = 0;
 
   function setMachineSyncState(synced) {
@@ -629,7 +631,6 @@ window.EspressoApp = (function () {
       return;
     }
     if (!window.AppCore.checkBluetoothAvailability()) return;
-    if (smartFilter && (await trySilentMachineReconnect())) return;
     const opts = [0xfff0, 0xffe0, 0xffe5, 0xff00, 0x180a, 0x180f, '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb'];
     try {
       const req = smartFilter
@@ -638,6 +639,7 @@ window.EspressoApp = (function () {
       const dev = await navigator.bluetooth.requestDevice(req);
       await bindConnectedMachine(dev);
     } catch (err) {
+      document.getElementById('machineStatusText').textContent = '터치하여 연결';
       if (err.name !== 'NotFoundError') window.AppCore.showToast(`머신 연결 실패: ${err.message}`);
     }
   }
@@ -752,6 +754,14 @@ window.EspressoApp = (function () {
         const ev = replayTimeline[replayIdx++];
         if (ev.flow !== flowSpeed) sendLiveFlowThrottled(ev.flow);
       }
+      const scaleAutoStopActive = window.TimemoreDot.isConnected() && document.getElementById('autoStopToggle').checked;
+      if (isReplayRun && !scaleAutoStopActive && replayTargetSec && elapsedSec >= replayTargetSec) {
+        replayTargetSec = null; isReplayRun = false;
+        window.AppCore.playAlert('done');
+        window.AppCore.showToast(`⏱️ 재연 목표 시간(${window.AppCore.formatTime(elapsedSec)}) 도달 · 자동 정지`);
+        stopExtraction(true);
+        return;
+      }
       if (elapsedSec < preInfuseSec) badge.textContent = `프리인퓨전 (${elapsedSec + 1}/${preInfuseSec}초)`;
       else if (elapsedSec < preInfuseSec + soakSec) badge.textContent = `블루밍 대기 (${elapsedSec - preInfuseSec + 1}/${soakSec}초)`;
       else badge.textContent = '본 추출 진행 중';
@@ -768,7 +778,7 @@ window.EspressoApp = (function () {
 
   async function stopExtraction(byAutoStop = false, skipMachineCmd = false) {
     if (!isBrewing) return;
-    isBrewing = false; isWaitingForHeat = false; isWaitingFirstDrop = false;
+    isBrewing = false; isWaitingForHeat = false; isWaitingFirstDrop = false; isReplayRun = false;
     clearInterval(timerInterval); clearInterval(simInterval); simInterval = null;
     const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.add('hidden');
     clearTimeout(trailingFlowTimer);
@@ -798,7 +808,7 @@ window.EspressoApp = (function () {
       note, dose: doseWeight, yield: yieldVal, target: targetYield,
       timeStr: window.AppCore.formatTime(elapsedSec),
       ratio: doseWeight > 0 ? `1:${(yieldVal / doseWeight).toFixed(1)}` : '1:0.0',
-      temp: targetTemp, flowSpeed, preInfuse: preInfuseSec, soak: soakSec,
+      mode: brewMode, temp: targetTemp, flowSpeed, preInfuse: preInfuseSec, soak: soakSec,
       firstDropSec: firstDropSec !== null ? firstDropSec : undefined,
       avgFlow: flowSamples.length ? +(flowSamples.reduce((a, b) => a + b, 0) / flowSamples.length).toFixed(2) : undefined,
       points: chartPoints.slice(0, 180).map(p => ({ t: p.t, w: +p.w.toFixed(1), f: +p.f.toFixed(1), sf: p.sf }))
@@ -992,6 +1002,7 @@ window.EspressoApp = (function () {
     resetCfg: () => { machineCfg = { ...DEFAULT_MACHINE_CFG }; try { localStorage.removeItem('cera_cm03smax_ble_cfg_v6'); } catch (e) {} return machineCfg; },
     replayShot: (shot) => {
       if (!shot) return;
+      if (shot.mode) { brewMode = shot.mode; updateBrewModeUi(); }
       if (shot.temp) targetTemp = shot.temp;
       if (shot.flowSpeed) flowSpeed = shot.flowSpeed;
       if (typeof shot.preInfuse === 'number') preInfuseSec = shot.preInfuse;
@@ -999,8 +1010,15 @@ window.EspressoApp = (function () {
       if (shot.dose) doseWeight = shot.dose;
       if (shot.target) targetYield = shot.target;
       replayTimeline = buildReplayTimelineFromPoints(shot.points);
+      let sec = null;
+      if (shot.timeStr && shot.timeStr.includes(':')) {
+        const parts = shot.timeStr.split(':').map(Number);
+        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) sec = parts[0] * 60 + parts[1];
+      }
+      replayTargetSec = sec && sec > 0 ? sec : null;
+      isReplayRun = true;
       setMachineSyncState(false); updateAllDisplays(); drawChart();
-      window.AppCore.showToast(`🔁 [${shot.note}] 설정 불러옴${replayTimeline ? ' (가변 유량 포함)' : ''} · 추출 시작을 누르세요`);
+      window.AppCore.showToast(`🔁 [${shot.note}] 설정 불러옴${replayTimeline ? ' (가변 유량)' : ''} · 추출 시작을 누르세요`);
     },
     importPresetToSlot: (idx, p) => {
       if (idx < 0 || idx > 2 || !p) return;

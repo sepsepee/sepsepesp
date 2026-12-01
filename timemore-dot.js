@@ -227,7 +227,6 @@ window.TimemoreDot = (function () {
       return;
     }
     if (!window.AppCore || !window.AppCore.checkBluetoothAvailability()) return;
-    if (await trySilentReconnect()) return;
 
     let filters = [];
     if (activeDriverId === 'timemore_dot') {
@@ -249,6 +248,7 @@ window.TimemoreDot = (function () {
       });
       await bindConnectedScale(dev);
     } catch (err) {
+      document.getElementById('scaleStatusText').textContent = '터치하여 연결';
       if (err.name !== 'NotFoundError') window.AppCore.showToast(`저울 연결 실패: ${err.message}`);
     }
   }
