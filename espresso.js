@@ -446,7 +446,7 @@ window.EspressoApp = (function () {
       }
       if (!isHeaterOn && !isWaitingForHeat) preheatNotified = false;
 
-      if (isBrewing && isWaitingForHeat && state === 0x03) {
+      if (isBrewing && isWaitingForHeat && (state === 0x03 || (brewMode === 'heatBrew' && state === 0x01 && tempC >= targetTemp))) {
         isWaitingForHeat = false;
         brewStartTime = Date.now();
         elapsedSec = 0;
@@ -454,7 +454,7 @@ window.EspressoApp = (function () {
         // 물리 버튼으로 추출 시작 시 앱 UI/타이머 자동 연동
         startExtraction(true);
         window.AppCore.showToast('☕ 머신 물리 버튼 추출 시작 감지 · 연동됨');
-      } else if (isBrewing && !isWaitingForHeat && state === 0x00 && prevState === 0x03) {
+      } else if (isBrewing && !isWaitingForHeat && state === 0x00 && (prevState === 0x03 || prevState === 0x01)) {
         // 물리 버튼으로 추출 정지 시 앱 UI/기록 자동 연동
         stopExtraction(false, true);
         window.AppCore.showToast('⏹ 머신 물리 버튼 추출 정지 감지');
@@ -646,13 +646,11 @@ window.EspressoApp = (function () {
     isMachineCfgCollapsed = collapsed;
     const body = document.getElementById('machineCfgBody');
     const btn = document.getElementById('toggleMachineCfgBtn');
-    const summary = document.getElementById('machineCfgSummary');
     if (collapsed) {
-      body.classList.add('hidden'); summary.classList.remove('hidden');
-      summary.textContent = `${targetTemp}°C · 유량${flowSpeed} · 프리${preInfuseSec}s`;
+      body.classList.add('hidden');
       btn.textContent = '▼ 펼치기';
     } else {
-      body.classList.remove('hidden'); summary.classList.add('hidden');
+      body.classList.remove('hidden');
       btn.textContent = '▲ 접기';
     }
     setTimeout(resizeChart, 220);
