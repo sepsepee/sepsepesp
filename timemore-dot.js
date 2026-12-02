@@ -264,6 +264,7 @@ window.TimemoreDot = (function () {
     getDrivers: () => Object.values(SCALE_DRIVERS),
     getDriverId: () => activeDriverId,
     setDriverId: (id) => { if (SCALE_DRIVERS[id]) { activeDriverId = id; try { localStorage.setItem(DRIVER_STORAGE_KEY, id); } catch (e) {} } },
-    onAppResume: () => { if (wasPaired && !isConnected) trySilentReconnect(); }
+    forceDisconnect: () => { wasPaired = false; try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {} },
+    onAppResume: () => {}
   };
 })();

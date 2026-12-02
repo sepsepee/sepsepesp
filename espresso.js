@@ -991,7 +991,8 @@ window.EspressoApp = (function () {
   return {
     init,
     resizeChart,
-    onAppResume: () => { if (isMachineConnected) sendMachineCommand('7F 00 05 84 00', '복귀 상태 동기화'); else if (wasMachinePaired) trySilentMachineReconnect(); },
+    forceDisconnect: () => { wasMachinePaired = false; try { if (machineDevice && machineDevice.gatt && machineDevice.gatt.connected) machineDevice.gatt.disconnect(); } catch (e) {} },
+    onAppResume: () => { if (isMachineConnected) sendMachineCommand('7F 00 05 84 00', '복귀 상태 동기화'); },
     getLogKey: () => SHOT_LOG_KEY,
     getGhostKey: () => GHOST_SHOT_KEY,
     isMachineConnected: () => isMachineConnected,
