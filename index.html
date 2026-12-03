@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap');
+    html, body { overscroll-behavior-y: contain; }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
       background-color: #0d0f13;
@@ -245,7 +246,7 @@
             <button id="espApplyDoseBtn" type="button" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/35 text-[10px] font-bold btn-press shrink-0 flex items-center justify-center" title="현재 저울 무게를 원두 도징에 입력">🫘</button>
             <span class="text-gray-300">도징</span>
             <button id="doseMinusBtn" type="button" class="w-4 h-4 sm:w-5 sm:h-5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold btn-press shrink-0">-</button>
-            <span id="doseDisplay" class="mono-num font-bold text-white">18.0g</span>
+            <button id="doseDisplay" type="button" onclick="window.AppCore.openDoseModal('espresso')" class="mono-num font-bold text-white underline decoration-dotted decoration-gray-500 underline-offset-2" title="터치하여 도징 직접 입력 또는 리셋">18.0g</button>
             <button id="dosePlusBtn" type="button" class="w-4 h-4 sm:w-5 sm:h-5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold btn-press shrink-0">+</button>
             <span id="ratioDisplay" class="mono-num font-bold text-emerald-400 ml-0.5">1:0.0</span>
           </div>
@@ -342,7 +343,7 @@
           <div class="text-[10px] text-gray-300">원두 도징</div>
           <div class="flex items-center justify-between gap-0.5 mt-1">
             <button id="brewDoseMinusBtn" type="button" class="w-5 h-5 rounded bg-gray-800 text-gray-200 text-xs font-bold btn-press">-</button>
-            <span id="brewDoseDisplay" class="mono-num text-xs font-extrabold text-white">15.0g</span>
+            <button id="brewDoseDisplay" type="button" onclick="window.AppCore.openDoseModal('brewing')" class="mono-num text-xs font-extrabold text-white underline decoration-dotted decoration-gray-500 underline-offset-2" title="터치하여 도징 직접 입력 또는 리셋">15.0g</button>
             <button id="brewDosePlusBtn" type="button" class="w-5 h-5 rounded bg-gray-800 text-gray-200 text-xs font-bold btn-press">+</button>
           </div>
         </div>
@@ -378,11 +379,11 @@
     <!-- 대형 실시간 계측 카드 -->
     <section class="panel-card rounded-2xl p-3 flex flex-col gap-1.5 shrink-0">
       <div class="grid grid-cols-12 items-center gap-2">
-        <div class="col-span-7 min-w-0">
-          <div class="flex items-center gap-1.5 whitespace-nowrap">
-            <span class="text-[11px] text-gray-300 font-semibold">현재 물량</span>
-            <span class="text-[11px] text-gray-400">유속 <strong id="brewFlowDisplay" class="mono-num text-cyan-300 font-bold">0.0 g/s</strong></span>
-            <span id="brewFlowZoneBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 font-bold">대기</span>
+        <div class="col-span-7 min-w-0 overflow-hidden">
+          <div class="flex items-center gap-1 whitespace-nowrap">
+            <span class="text-[10px] sm:text-[11px] text-gray-300 font-semibold shrink-0">물량</span>
+            <span class="text-[10px] sm:text-[11px] text-gray-400 truncate">유속 <strong id="brewFlowDisplay" class="mono-num text-cyan-300 font-bold">0.0 g/s</strong></span>
+            <span id="brewFlowZoneBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 font-bold shrink-0">대기</span>
           </div>
           <div class="flex items-baseline gap-0.5">
             <span id="brewWeightDisplay" class="mono-num text-4xl font-extrabold tracking-tight text-white">0.0</span>
@@ -464,7 +465,7 @@
         <p class="text-[11px] text-gray-400 mt-0.5">Smart Espresso Machine × Smart Scale Controller</p>
       </div>
       <div class="rounded-2xl bg-[#0c0e12] border border-gray-800 p-3 text-xs space-y-1.5 text-left">
-        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">202612021319</span></div>
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">202612032146</span></div>
         <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">제작자</span><span class="font-bold text-white">Joseph. Y.</span></div>
       </div>
       <div class="grid grid-cols-2 gap-1.5">
@@ -658,6 +659,33 @@
     </div>
   </div>
 
+  <!-- 도징 직접 입력 / 리셋 모달 -->
+  <div id="doseEditModal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel-card rounded-3xl max-w-xs w-full p-5 border border-gray-700 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">🫘 원두 도징 입력</h2>
+        <button type="button" onclick="document.getElementById('doseEditModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-lg font-bold px-1">✕</button>
+      </div>
+      <input id="doseEditInput" type="number" step="0.1" min="5" max="120" class="w-full mono-num bg-[#0b0d11] border border-gray-700 focus:border-orange-500 rounded-xl px-3 py-2 text-base font-bold text-white text-center outline-none" />
+      <div class="flex gap-2">
+        <button id="doseResetDefaultBtn" type="button" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-amber-300 text-xs font-bold btn-press">기본값 리셋</button>
+        <button id="doseApplyModalBtn" type="button" class="flex-1 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-gray-950 font-bold text-xs btn-press">적용하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 저장된 기록 이름 수정 모달 -->
+  <div id="editLogNoteModal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel-card rounded-3xl max-w-xs w-full p-5 border border-gray-700 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">✏️ 기록 이름 수정</h2>
+        <button type="button" onclick="document.getElementById('editLogNoteModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-lg font-bold px-1">✕</button>
+      </div>
+      <input id="editLogNoteInput" type="text" maxlength="40" placeholder="원두/분쇄도 메모 입력" class="w-full bg-[#0b0d11] border border-gray-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+      <button id="saveLogNoteModalBtn" type="button" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs btn-press">저장하기</button>
+    </div>
+  </div>
+
   <!-- 공통 앱 코어 스크립트 -->
   <script>
     window.AppCore = (function () {
@@ -763,7 +791,7 @@
               <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
                 <input type="checkbox" ${selectedLogIds.has(item.id) ? 'checked' : ''} onchange="window.AppCore.toggleLogSel(${item.id}, this.checked)" class="accent-cyan-400 w-3.5 h-3.5 mt-0.5 rounded shrink-0" />
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">${item.note}</div>
+                  <div class="flex items-center gap-1 min-w-0"><span class="text-xs font-bold text-white truncate">${item.note}</span><button type="button" onclick="window.AppCore.openEditNoteModal(${item.id})" class="text-[10px] text-gray-400 hover:text-amber-300 shrink-0" title="기록 이름 수정">✏️</button></div>
                   <div class="text-[10px] text-gray-500">${item.date} · ${item.temp}°C${item.type === 'espresso' ? ` · 유량 ${item.flowSpeed || 7} · 프리 ${item.preInfuse}s` : ''}${item.firstDropSec !== undefined && item.firstDropSec !== null ? ` · 첫방울 ${item.firstDropSec}s` : ''}${item.avgFlow ? ` · 평균 ${item.avgFlow}g/s` : ''}</div>
                 </div>
               </label>
@@ -1077,6 +1105,49 @@
           const url = encodeShareUrl({ kind: 'shot', data: item });
           copyTextSafe(url, `🔗 [${item.note}] 공유 링크가 복사되었습니다!`);
         },
+        openDoseModal: (target) => {
+          const isEsp = target === 'espresso';
+          const cur = isEsp ? window.EspressoApp.getDose() : window.BrewingApp.getDose();
+          const defVal = isEsp ? 18.0 : 15.0;
+          const inp = document.getElementById('doseEditInput');
+          inp.max = isEsp ? '40' : '120';
+          inp.value = cur.toFixed(1);
+          const m = document.getElementById('doseEditModal');
+          document.getElementById('doseResetDefaultBtn').textContent = `기본 (${defVal.toFixed(1)}g)`;
+          document.getElementById('doseResetDefaultBtn').onclick = () => {
+            if (isEsp) window.EspressoApp.setDose(defVal); else window.BrewingApp.setDose(defVal);
+            m.classList.add('hidden');
+            showToast(`🫘 도징이 기본값(${defVal.toFixed(1)}g)으로 초기화되었습니다.`);
+          };
+          document.getElementById('doseApplyModalBtn').onclick = () => {
+            const v = Number(inp.value);
+            if (!v || v < 5) { showToast('5g 이상 입력해 주세요.'); return; }
+            if (isEsp) window.EspressoApp.setDose(v); else window.BrewingApp.setDose(v);
+            m.classList.add('hidden');
+          };
+          m.classList.remove('hidden');
+          setTimeout(() => inp.select(), 30);
+        },
+        openEditNoteModal: (id) => {
+          const k = currentLogKey();
+          const logs = getLogs(k);
+          const item = logs.find(x => x.id === id);
+          if (!item) return;
+          const inp = document.getElementById('editLogNoteInput');
+          const m = document.getElementById('editLogNoteModal');
+          inp.value = item.note || '';
+          document.getElementById('saveLogNoteModalBtn').onclick = () => {
+            const next = inp.value.trim();
+            if (!next) { showToast('이름을 입력해 주세요.'); return; }
+            item.note = next;
+            setLogs(k, logs);
+            renderLogsModal();
+            m.classList.add('hidden');
+            showToast(`✏️ 기록 이름이 '${next}'로 수정되었습니다.`);
+          };
+          m.classList.remove('hidden');
+          setTimeout(() => inp.focus(), 30);
+        },
         viewLogChart: (id) => {
           const item = getLogs(currentLogKey()).find(x => x.id === id);
           if (!item || !Array.isArray(item.points) || item.points.length < 2) return;
@@ -1131,8 +1202,8 @@
   </script>
 
   <!-- Cursor AI · GitHub 관리를 위한 모듈 분리 스크립트 -->
-  <script src="./timemore-dot.js?v=202612021319"></script>
-  <script src="./espresso.js?v=202612021319"></script>
-  <script src="./brewing.js?v=202612021319"></script>
+  <script src="./timemore-dot.js?v=202612032146"></script>
+  <script src="./espresso.js?v=202612032146"></script>
+  <script src="./brewing.js?v=202612032146"></script>
 </body>
 </html>

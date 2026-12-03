@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SEP'ESP 사용 설명서</title>
+  <title>SEP'ESP 통합 사용 설명서</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     body { background:#0d0f13; color:#f3f4f6; font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif; }
@@ -18,45 +18,55 @@
       </div>
       <div>
         <h1 class="text-base font-extrabold text-white">SEP'ESP 사용 설명서</h1>
-        <p class="text-[11px] text-gray-400">버전 202612021319 · 비공식 서드파티 가이드</p>
+        <p class="text-[11px] text-gray-400">버전 202612032146 · 에스프레소 & 브루잉 통합 가이드</p>
       </div>
     </div>
     <a href="./index.html" class="px-3 py-1.5 rounded-xl bg-orange-500 text-gray-950 font-bold text-xs">앱으로</a>
   </header>
 
   <section class="card rounded-2xl p-4 space-y-2">
-    <h2 class="text-sm font-bold text-orange-300">1. 화면 구성 한눈에 보기</h2>
-    <svg viewBox="0 0 320 210" class="w-full rounded-xl bg-[#0a0c10] border border-gray-800 p-2">
-      <rect x="10" y="8" width="145" height="28" rx="8" fill="#171a21" stroke="#34d399" stroke-width="1"/>
-      <text x="20" y="26" fill="#fff" font-size="10" font-weight="bold">🟢 Espresso Machine</text>
-      <rect x="165" y="8" width="145" height="28" rx="8" fill="#171a21" stroke="#34d399" stroke-width="1"/>
-      <text x="175" y="26" fill="#fff" font-size="10" font-weight="bold">🟢 Smart Scale</text>
-      <rect x="10" y="42" width="300" height="44" rx="10" fill="#171a21" stroke="#f97316" stroke-opacity="0.4"/>
-      <text x="20" y="58" fill="#fdba74" font-size="10" font-weight="bold">① 머신부: 가열 · P1~P3 프리셋 · 온도/유량/프리/대기</text>
-      <text x="20" y="75" fill="#9ca3af" font-size="9">추출 시작 시 자동으로 접히며 상단에 현재 머신 설정 요약 표시</text>
-      <rect x="10" y="92" width="300" height="42" rx="10" fill="#171a21" stroke="#374151"/>
-      <text x="20" y="109" fill="#fff" font-size="10" font-weight="bold">② 저울부: 자동정지 · 첫방울 · 현재무게 · 목표량 · 🫘도징</text>
-      <text x="20" y="125" fill="#9ca3af" font-size="9">목표량 - 보정(낙하보정) 도달 시 머신 정지 신호 자동 전송</text>
-      <rect x="10" y="140" width="300" height="26" rx="8" fill="#f97316"/>
-      <text x="160" y="157" text-anchor="middle" fill="#0d0f13" font-size="10" font-weight="bold">③ 작동부: TARE(영점) | ▶ 추출 시작 / ⏹ 정지 | RESET</text>
-      <rect x="10" y="172" width="300" height="30" rx="10" fill="#171a21" stroke="#374151"/>
-      <text x="20" y="191" fill="#67e8f9" font-size="10" font-weight="bold">④ 그래프부: 무게 · 유속 · 수온 · 펌프유량 · 프리/대기 음영</text>
+    <h2 class="text-sm font-bold text-orange-300">1. 화면 구성 & 기기 자동 연결</h2>
+    <svg viewBox="0 0 320 215" class="w-full rounded-xl bg-[#0a0c10] border border-gray-800 p-2">
+      <rect x="10" y="6" width="145" height="24" rx="7" fill="#171a21" stroke="#34d399" stroke-width="1"/>
+      <text x="20" y="22" fill="#fff" font-size="9.5" font-weight="bold">🟢 Espresso Machine</text>
+      <rect x="165" y="6" width="145" height="24" rx="7" fill="#171a21" stroke="#34d399" stroke-width="1"/>
+      <text x="175" y="22" fill="#fff" font-size="9.5" font-weight="bold">🟢 Smart Scale (Dot/Bookoo)</text>
+      <rect x="10" y="34" width="300" height="20" rx="6" fill="#12141a" stroke="#374151"/>
+      <text x="85" y="47" text-anchor="middle" fill="#fdba74" font-size="9" font-weight="bold">☕ 에스프레소</text>
+      <text x="235" y="47" text-anchor="middle" fill="#67e8f9" font-size="9" font-weight="bold">💧 브루잉 (Scale)</text>
+      <rect x="10" y="60" width="300" height="40" rx="9" fill="#171a21" stroke="#f97316" stroke-opacity="0.4"/>
+      <text x="20" y="76" fill="#fdba74" font-size="9.5" font-weight="bold">① 머신부: 가열 · P1~P3(모드포함) · 온도/유량/프리/대기</text>
+      <text x="20" y="92" fill="#9ca3af" font-size="8.5">추출 시작 시 자동 접힘 · 상단 배지에 실제 머신 설정 표시</text>
+      <rect x="10" y="105" width="300" height="38" rx="9" fill="#171a21" stroke="#374151"/>
+      <text x="20" y="121" fill="#fff" font-size="9.5" font-weight="bold">② 저울부: 자동정지 · 첫방울 · 무게/목표량 · 🫘도징(터치수정)</text>
+      <text x="20" y="136" fill="#9ca3af" font-size="8.5">0.4초 유속 스무딩 · 도징 숫자 터치 시 직접 입력/기본값 리셋</text>
+      <rect x="10" y="148" width="300" height="24" rx="7" fill="#f97316"/>
+      <text x="160" y="164" text-anchor="middle" fill="#0d0f13" font-size="9.5" font-weight="bold">③ 작동부: TARE | ▶ 추출 시작 / ⏹ 정지 | RESET (추출중 실시간 유량 바)</text>
+      <rect x="10" y="177" width="300" height="32" rx="9" fill="#171a21" stroke="#374151"/>
+      <text x="20" y="191" fill="#67e8f9" font-size="9.5" font-weight="bold">④ 듀얼 Y축 그래프: 좌측 무게(0~40g) · 우측 펌프유량(0~15)</text>
+      <text x="20" y="203" fill="#9ca3af" font-size="8.5">50초/40g 기본(초과 시 자동 확장) · 수온 · 프리/대기 음영 · 📌기준샷</text>
     </svg>
+    <p class="text-xs text-gray-300 leading-relaxed"><strong class="text-white">• Smart Scale 자동 인식:</strong> <code>Timemore Dot (0xFFF0)</code>과 <code>Bookoo Themis (0x0FFE)</code>를 자동으로 검색·판별해 연결합니다.</p>
   </section>
 
   <section class="card rounded-2xl p-4 space-y-2 text-xs text-gray-300 leading-relaxed">
-    <h2 class="text-sm font-bold text-cyan-300">2. 핵심 기능 사용법</h2>
-    <p><strong class="text-white">• 🫘 도징 입력:</strong> 저울에 원두를 올려둔 상태에서 좌측 하단 <code>🫘</code> 버튼을 누르면 현재 저울 무게가 도징(g)에 바로 입력됩니다.</p>
-    <p><strong class="text-white">• 첫방울 타이머:</strong> 저울부 상단 <code>첫방울</code>을 체크하면 추출 시작 후 첫 방울(0.3g)이 떨어질 때부터 타이머가 <code>00:00</code>으로 시작합니다.</p>
-    <p><strong class="text-white">• 실시간 유량 조절:</strong> 추출이 시작되면 작동부 바로 위에 <code>실시간 유량 바</code>가 나타납니다. 슬라이더를 움직이거나 <code>저3/중8/고14</code> 버튼을 누르면 즉시 펌프 유량이 바뀝니다.</p>
-    <p><strong class="text-white">• 📌 기준샷 · 🔁 재연 · 🔗 공유:</strong> <code>기록</code> 창에서 마음에 드는 샷을 <code>📌기준</code>으로 고정하면 다음 추출 시 회색 점선으로 겹쳐 보입니다. <code>🔁재연</code>은 해당 샷 설정(및 가변 유량)을 즉시 불러오며, <code>🔗</code> 버튼으로 카톡 등에 공유 링크를 보낼 수 있습니다.</p>
+    <h2 class="text-sm font-bold text-orange-300">2. 에스프레소 모드 핵심 기능</h2>
+    <p><strong class="text-white">• 🫘 도징 & 직접 수정:</strong> <code>🫘</code> 버튼으로 저울 무게를 바로 넣고, <code>18.0g</code> 숫자를 터치해 원하는 값 입력 또는 기본값 리셋이 가능합니다. <code>+/-</code>는 0.5g 눈금에 맞춰 이동합니다.</p>
+    <p><strong class="text-white">• 실시간 유량 조절 & 🔁 재연:</strong> 추출 중 나타나는 <code>실시간 유량 바</code>로 펌프 속도(1~15)를 바꾸면 그래프에 보라색 선으로 기록됩니다. <code>기록</code>에서 <code>🔁 재연</code>을 누르면 추출 모드·유량 변화까지 복원하며, 저울 미연결 시 기록 시간으로 자동 정지합니다.</p>
+    <p><strong class="text-white">• 기록 관리 (✏️ · ★ · 📈 · 📊 · 🔗):</strong> <code>기록</code> 창에서 <code>✏️</code>로 이름을 수정하고, <code>★1~5</code> 별점·맛 태그, <code>📈</code> 그래프 보기, 2샷 선택 <code>📊 비교</code>, <code>🔗 공유 링크</code> 생성이 가능합니다.</p>
+  </section>
+
+  <section class="card rounded-2xl p-4 space-y-2 text-xs text-gray-300 leading-relaxed">
+    <h2 class="text-sm font-bold text-cyan-300">3. 브루잉 (Scale) 모드 핵심 기능</h2>
+    <p><strong class="text-white">• 3가지 브루잉 모드:</strong> <code>⚖️ 일반 모드</code>(순수 저울·수동 타이머), <code>⏱️ 자동 타이머</code>(첫 물줄기 0.5g 감지 시작), <code>📋 가이드</code>(커스텀 레시피 <code>R1~R3</code> · 최대 10단계 편집).</p>
+    <p><strong class="text-white">• 푸어오버 보조:</strong> 가이드 진행 중 현재 단계 옆에 <code>(+Xg · Ys)</code> 남은 물량·시간이 표시되며, 종료 3초 전 알림음과 실시간 유속 존(<code>느림/적정/빠름</code>)을 안내합니다.</p>
+    <p><strong class="text-white">• 자동 기능 & 대용량 도징:</strong> <code>시작 TARE</code>, 서버 <code>들어올림 정지</code>, <code>자동 도징</code>(최대 <code>120g</code>)을 지원합니다.</p>
   </section>
 
   <section class="card rounded-2xl p-4 space-y-1.5 text-xs text-gray-400 leading-relaxed">
-    <h2 class="text-sm font-bold text-amber-300">3. 연결 및 주의사항</h2>
-    <p>• 안드로이드 Chrome 브라우저에서 사용해야 하며, 공식 앱(HappyGo 등)이 백그라운드에서 연결 중이면 연결이 차단될 수 있습니다.</p>
-    <p>• 추출 중 다른 앱으로 전환하면 안드로이드 절전 정책으로 블루투스 통신이 멈출 수 있으므로 화면을 유지해 주세요.</p>
-    <p>• 본 앱은 비공식 서드파티 도구로 제조사 A/S 보증 대상에서 제외될 수 있습니다.</p>
+    <h2 class="text-sm font-bold text-amber-300">4. 유의사항</h2>
+    <p>• 안드로이드 Chrome 권장 · 공식 앱(HappyGo 등)이 백그라운드에서 연결 중이면 연결이 차단될 수 있습니다.</p>
+    <p>• 실수 새로고침 방지가 적용되어 있으며, 추출 중 화면을 유지해 주세요. 본 앱은 비공식 서드파티 컨트롤러입니다.</p>
   </section>
 </body>
 </html>

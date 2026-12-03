@@ -41,11 +41,18 @@ window.TimemoreDot = (function () {
   let isConnecting = false;
   let lowBatWarned = false;
   let rxBuffer = [];
+  let flowWin = [];
   const weightListeners = new Set();
 
   function emitWeight(weightG, flowGs, hwTimerSec) {
+    let smoothedFlow = flowGs;
+    if (typeof flowGs === 'number') {
+      flowWin.push(flowGs);
+      if (flowWin.length > 4) flowWin.shift();
+      smoothedFlow = +(flowWin.reduce((a, b) => a + b, 0) / flowWin.length).toFixed(1);
+    }
     weightListeners.forEach((fn) => {
-      try { fn(weightG, flowGs, hwTimerSec); } catch (e) {}
+      try { fn(weightG, smoothedFlow, hwTimerSec); } catch (e) {}
     });
   }
 

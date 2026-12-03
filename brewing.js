@@ -94,7 +94,7 @@ window.BrewingApp = (function () {
         zoneEl.textContent = '대기';
         zoneEl.className = 'text-[9px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 font-bold';
       } else if (currentFlow >= 4.0 && currentFlow <= 7.5) {
-        zoneEl.textContent = '적정 유속';
+        zoneEl.textContent = '적정';
         zoneEl.className = 'text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold';
       } else if (currentFlow < 4.0) {
         zoneEl.textContent = '느림';
@@ -126,7 +126,10 @@ window.BrewingApp = (function () {
     document.getElementById('brewGuideList').innerHTML = steps.map((st, idx) => {
       const done = currentWeight >= st.targetG - 1;
       const isCur = idx === activeIdx && !done;
-      return `<div class="rounded-xl px-2 py-1 border ${isCur ? 'border-cyan-500/70 bg-cyan-500/10' : done ? 'border-emerald-500/35 bg-emerald-500/10' : 'border-gray-800 bg-[#090b0f]'} flex items-center justify-between text-[11px]"><div class="flex items-center gap-1.5 min-w-0"><span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500 text-gray-950' : isCur ? 'bg-cyan-400 text-gray-950' : 'bg-gray-800 text-gray-400'}">${done ? '✓' : idx + 1}</span><span class="font-semibold text-gray-100 truncate">${st.label}</span></div><div class="mono-num text-[11px] shrink-0"><span class="font-bold text-orange-300">${st.targetG}g</span> <span class="text-gray-500">· ${window.AppCore.formatTime(st.endSec)}</span></div></div>`;
+      const remG = Math.max(0, +(st.targetG - currentWeight).toFixed(0));
+      const remSec = Math.max(0, st.endSec - elapsedSec);
+      const curHint = isCur ? ` <span class="text-[10px] text-cyan-300 font-bold">(+${remG}g · ${remSec}s)</span>` : '';
+      return `<div class="rounded-xl px-2 py-1 border ${isCur ? 'border-cyan-500/70 bg-cyan-500/10' : done ? 'border-emerald-500/35 bg-emerald-500/10' : 'border-gray-800 bg-[#090b0f]'} flex items-center justify-between gap-1 text-[11px]"><div class="flex items-center gap-1.5 min-w-0"><span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500 text-gray-950' : isCur ? 'bg-cyan-400 text-gray-950' : 'bg-gray-800 text-gray-400'}">${done ? '✓' : idx + 1}</span><span class="font-semibold text-gray-100 truncate">${st.label}${curHint}</span></div><div class="mono-num text-[11px] shrink-0"><span class="font-bold text-orange-300">${st.targetG}g</span> <span class="text-gray-500">· ${window.AppCore.formatTime(st.endSec)}</span></div></div>`;
     }).join('');
   }
 
@@ -217,7 +220,7 @@ window.BrewingApp = (function () {
     if (newW < 1.0) autoDoseLocked = false;
 
     const autoDoseEl = document.getElementById('brewAutoDoseToggle');
-    if (brewMode !== 'manual' && autoDoseEl && autoDoseEl.checked && !isRunning && !isWaitingFirstDrop && !autoDoseLocked && newW >= 5.0 && newW <= 60.0) {
+    if (brewMode !== 'manual' && autoDoseEl && autoDoseEl.checked && !isRunning && !isWaitingFirstDrop && !autoDoseLocked && newW >= 5.0 && newW <= 120.0) {
       stableSamples.push({ t: now, w: newW });
       stableSamples = stableSamples.filter(s => now - s.t <= 900);
       if (stableSamples.length >= 4 && (now - stableSamples[0].t) >= 650) {
@@ -230,7 +233,7 @@ window.BrewingApp = (function () {
           window.AppCore.showToast(`🫘 원두 도징 자동 입력: ${doseG.toFixed(1)}g`);
         }
       }
-    } else if (!isRunning && (newW < 5.0 || newW > 60.0)) {
+    } else if (!isRunning && (newW < 5.0 || newW > 120.0)) {
       stableSamples = [];
     }
 
@@ -348,8 +351,8 @@ window.BrewingApp = (function () {
     document.getElementById('brewModeAutoBtn').addEventListener('click', () => setMode('auto'));
     document.getElementById('brewModeGuideBtn').addEventListener('click', () => setMode('guide'));
 
-    document.getElementById('brewDoseMinusBtn').addEventListener('click', () => { doseG = Math.max(5, +(doseG - 0.5).toFixed(1)); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
-    document.getElementById('brewDosePlusBtn').addEventListener('click', () => { doseG = Math.min(60, +(doseG + 0.5).toFixed(1)); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
+    document.getElementById('brewDoseMinusBtn').addEventListener('click', () => { doseG = Math.max(5, +(Math.floor((doseG - 0.01) * 2) / 2).toFixed(1)); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
+    document.getElementById('brewDosePlusBtn').addEventListener('click', () => { doseG = Math.min(120, +(Math.ceil((doseG + 0.01) * 2) / 2).toFixed(1)); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
     document.getElementById('brewRatioMinusBtn').addEventListener('click', () => { targetRatio = Math.max(10, targetRatio - 1); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
     document.getElementById('brewRatioPlusBtn').addEventListener('click', () => { targetRatio = Math.min(20, targetRatio + 1); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); });
     document.getElementById('brewTempMinusBtn').addEventListener('click', () => { waterTempC = Math.max(80, waterTempC - 1); clearActiveRecipeIfEdited(); updateDisplays(); });
@@ -379,7 +382,7 @@ window.BrewingApp = (function () {
     });
 
     document.getElementById('brewApplyDoseBtn').addEventListener('click', () => {
-      if (currentWeight < 3 || currentWeight > 60) { window.AppCore.showToast('원두 무게(3~60g)를 저울에 올려주세요.'); return; }
+      if (currentWeight < 3 || currentWeight > 120) { window.AppCore.showToast('원두 무게(3~120g)를 저울에 올려주세요.'); return; }
       doseG = +currentWeight.toFixed(1);
       clearActiveRecipeIfEdited(); updateDisplays(); drawChart();
       window.AppCore.playAlert('step');
@@ -490,6 +493,8 @@ window.BrewingApp = (function () {
     init,
     resizeChart,
     getLogKey: () => BREW_LOG_KEY,
+    getDose: () => doseG,
+    setDose: (v) => { doseG = Math.max(5, Math.min(120, +Number(v).toFixed(1))); clearActiveRecipeIfEdited(); updateDisplays(); drawChart(); },
     getRecipeDraft: () => ({ name: document.getElementById('brewRecipeNameInput').value.trim() || '공유 레시피', doseG, targetRatio, waterTempC, steps: JSON.parse(JSON.stringify(steps)) }),
     importRecipeToSlot: (idx, r) => {
       if (idx < 0 || idx > 2 || !r) return;

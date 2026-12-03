@@ -864,8 +864,8 @@ window.EspressoApp = (function () {
 
     document.getElementById('targetMinusBtn').addEventListener('click', () => { targetYield = Math.max(5, +(targetYield - 0.5).toFixed(1)); markManualEdit(false); updateAllDisplays(); drawChart(); });
     document.getElementById('targetPlusBtn').addEventListener('click', () => { targetYield = Math.min(200, +(targetYield + 0.5).toFixed(1)); markManualEdit(false); updateAllDisplays(); drawChart(); });
-    document.getElementById('doseMinusBtn').addEventListener('click', () => { doseWeight = Math.max(5, +(doseWeight - 0.5).toFixed(1)); markManualEdit(false); updateAllDisplays(); });
-    document.getElementById('dosePlusBtn').addEventListener('click', () => { doseWeight = Math.min(40, +(doseWeight + 0.5).toFixed(1)); markManualEdit(false); updateAllDisplays(); });
+    document.getElementById('doseMinusBtn').addEventListener('click', () => { doseWeight = Math.max(5, +(Math.floor((doseWeight - 0.01) * 2) / 2).toFixed(1)); markManualEdit(false); updateAllDisplays(); });
+    document.getElementById('dosePlusBtn').addEventListener('click', () => { doseWeight = Math.min(40, +(Math.ceil((doseWeight + 0.01) * 2) / 2).toFixed(1)); markManualEdit(false); updateAllDisplays(); });
     document.getElementById('espApplyDoseBtn').addEventListener('click', () => {
       if (currentWeight < 3 || currentWeight > 45) { window.AppCore.showToast('원두 무게(3~45g)를 저울에 올려주세요.'); return; }
       doseWeight = +currentWeight.toFixed(1);
@@ -994,6 +994,8 @@ window.EspressoApp = (function () {
     forceDisconnect: () => { wasMachinePaired = false; try { if (machineDevice && machineDevice.gatt && machineDevice.gatt.connected) machineDevice.gatt.disconnect(); } catch (e) {} },
     onAppResume: () => { if (isMachineConnected) sendMachineCommand('7F 00 05 84 00', '복귀 상태 동기화'); },
     getLogKey: () => SHOT_LOG_KEY,
+    getDose: () => doseWeight,
+    setDose: (v) => { doseWeight = Math.max(5, Math.min(40, +Number(v).toFixed(1))); markManualEdit(false); updateAllDisplays(); },
     getGhostKey: () => GHOST_SHOT_KEY,
     isMachineConnected: () => isMachineConnected,
     drawChart,
