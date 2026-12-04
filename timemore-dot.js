@@ -1,12 +1,13 @@
 // ============================================================================
-// timemore-dot.js — 멀티 저울 BLE 드라이버 (자동 감지: Timemore Dot + Bookoo Themis)
+// timemore-dot.js — 멀티 저울 BLE 드라이버 (자동 감지: Dot · Bookoo · Acaia Lunar)
 // ============================================================================
 window.TimemoreDot = (function () {
   const DRIVER_STORAGE_KEY = 'sepsep_scale_driver_v2';
   const SCALE_DRIVERS = {
-    auto: { id: 'auto', label: '자동 감지 (Dot · Bookoo)' },
+    auto: { id: 'auto', label: '자동 감지 (Dot · Bookoo · Acaia)' },
     timemore_dot: { id: 'timemore_dot', label: 'Timemore Dot (0xFFF0)' },
-    bookoo_themis: { id: 'bookoo_themis', label: 'Bookoo Themis (0x0FFE)' }
+    bookoo_themis: { id: 'bookoo_themis', label: 'Bookoo Themis (0x0FFE)' },
+    acaia_lunar: { id: 'acaia_lunar', label: 'Acaia Lunar (구형·2021+)' }
   };
   let activeDriverId = 'auto';
   try {
@@ -33,15 +34,30 @@ window.TimemoreDot = (function () {
     TIMER_RESET: new Uint8Array([0x03, 0x0a, 0x06, 0x00, 0x00, 0x0f])
   };
 
+  const ACAIA_OLD_SERVICE = 0x1820;
+  const ACAIA_NEW_SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+  const ACAIA_NEW_WRITE = '49535343-8841-43f4-a8d4-ecbe34729bb3';
+  const ACAIA_NEW_NOTIFY = '49535343-1e4d-4bd9-ba61-23c647249616';
+  const ACAIA_CMD = {
+    IDENTIFY: new Uint8Array([0xef, 0xdd, 0x0b, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x30, 0x31, 0x32, 0x33, 0x34, 0x9a, 0x6d]),
+    NOTIFY_REQ: new Uint8Array([0xef, 0xdd, 0x0c, 0x09, 0x00, 0x01, 0x01, 0x02, 0x02, 0x05, 0x03, 0x04, 0x15, 0x06]),
+    HEARTBEAT: new Uint8Array([0xef, 0xdd, 0x00, 0x02, 0x00, 0x02, 0x00]),
+    TARE: new Uint8Array([0xef, 0xdd, 0x04, 0x00, 0x00, 0x00]),
+    TIMER_START: new Uint8Array([0xef, 0xdd, 0x0d, 0x00, 0x00, 0x00, 0x00]),
+    TIMER_STOP: new Uint8Array([0xef, 0xdd, 0x0d, 0x00, 0x02, 0x00, 0x02]),
+    TIMER_RESET: new Uint8Array([0xef, 0xdd, 0x0d, 0x00, 0x01, 0x00, 0x01])
+  };
+
   let device = null;
   let cmdChar = null;
-  let connectedProtocol = 'dot'; // 'dot' | 'bookoo'
+  let connectedProtocol = 'dot'; // 'dot' | 'bookoo' | 'acaia'
   let isConnected = false;
   let wasPaired = false;
   let isConnecting = false;
   let lowBatWarned = false;
   let rxBuffer = [];
   let flowWin = [];
+  let acaiaHeartbeatTimer = null;
   const weightListeners = new Set();
 
   function emitWeight(weightG, flowGs, hwTimerSec) {
@@ -107,9 +123,57 @@ window.TimemoreDot = (function () {
     }
   }
 
+  function parseAcaiaStream(chunk) {
+    for (const b of chunk) rxBuffer.push(b);
+    while (rxBuffer.length >= 6) {
+      const hdrIdx = rxBuffer.findIndex((_, i) => i + 1 < rxBuffer.length && rxBuffer[i] === 0xef && rxBuffer[i + 1] === 0xdd);
+      if (hdrIdx === -1) { rxBuffer = rxBuffer.slice(-1); return; }
+      if (hdrIdx > 0) rxBuffer = rxBuffer.slice(hdrIdx);
+      if (rxBuffer.length < 6) return;
+
+      const cmd = rxBuffer[2];
+      const lenByte = rxBuffer[3];
+      const frameLen = Math.max(6, lenByte + 6);
+      if (rxBuffer.length < frameLen) {
+        // Handle 10-byte legacy Acaia weight packet if lenByte differs
+        if (cmd === 0x0c && rxBuffer.length >= 10 && rxBuffer[4] === 0x05) {
+          const val = (rxBuffer[5] & 0xff) | ((rxBuffer[6] & 0xff) << 8);
+          const unit = rxBuffer[9] || 1;
+          const neg = (rxBuffer[10] || 0) & 0x02;
+          const w = (val / Math.pow(10, unit)) * (neg ? -1 : 1);
+          emitWeight(+w.toFixed(1), null, null);
+          rxBuffer = rxBuffer.slice(10);
+          continue;
+        }
+        return;
+      }
+
+      const frame = rxBuffer.slice(0, frameLen);
+      rxBuffer = rxBuffer.slice(frameLen);
+
+      if (cmd === 0x0c && frame.length >= 6) {
+        const evType = frame[4];
+        if (evType === 0x05 && frame.length >= 11) {
+          const val = (frame[5] & 0xff) | ((frame[6] & 0xff) << 8) | ((frame[7] & 0xff) << 16);
+          const unit = frame[9] || 1;
+          const neg = frame[10] & 0x02;
+          const w = (val / Math.pow(10, unit)) * (neg ? -1 : 1);
+          emitWeight(+w.toFixed(1), null, null);
+        } else if (evType === 0x08 && frame.length >= 6) {
+          const bat = frame[5] & 0x7f;
+          if (bat >= 0 && bat <= 100) updateBatteryUi(bat);
+        }
+      }
+    }
+  }
+
   async function writeCmd(cmdKey, label) {
     if (!isConnected || !cmdChar) return false;
-    const pkt = connectedProtocol === 'bookoo' ? BOOKOO_CMD[cmdKey] : DOT_CMD[cmdKey];
+    const pkt = connectedProtocol === 'bookoo'
+      ? BOOKOO_CMD[cmdKey]
+      : connectedProtocol === 'acaia'
+        ? ACAIA_CMD[cmdKey]
+        : DOT_CMD[cmdKey];
     if (!pkt) return false;
     try {
       if (cmdChar.properties.writeWithoutResponse) await cmdChar.writeValueWithoutResponse(pkt);
@@ -129,24 +193,61 @@ window.TimemoreDot = (function () {
     const server = await device.gatt.connect();
 
     const nameUpper = (device.name || '').toUpperCase();
-    const preferBookoo = activeDriverId === 'bookoo_themis' || (activeDriverId === 'auto' && (nameUpper.includes('BOOKOO') || nameUpper.includes('THEMIS')));
+    const isAcaiaName = nameUpper.includes('ACAIA') || nameUpper.includes('LUNAR') || nameUpper.includes('PYXIS') || nameUpper.includes('PEARL');
+    const isBookooName = nameUpper.includes('BOOKOO') || nameUpper.includes('THEMIS');
 
     let service = null;
-    if (preferBookoo) {
+    if (activeDriverId === 'acaia_lunar' || (activeDriverId === 'auto' && isAcaiaName)) {
+      try { service = await server.getPrimaryService(ACAIA_NEW_SERVICE); connectedProtocol = 'acaia'; } catch (e) {}
+      if (!service) { try { service = await server.getPrimaryService(ACAIA_OLD_SERVICE); connectedProtocol = 'acaia'; } catch (e) {} }
+    }
+    if (!service && (activeDriverId === 'bookoo_themis' || (activeDriverId === 'auto' && isBookooName))) {
       try { service = await server.getPrimaryService(BOOKOO_SERVICE); connectedProtocol = 'bookoo'; } catch (e) {}
     }
     if (!service) {
       try { service = await server.getPrimaryService(DOT_SERVICE); connectedProtocol = 'dot'; } catch (e) {}
     }
-    if (!service && !preferBookoo) {
+    if (!service) {
       try { service = await server.getPrimaryService(BOOKOO_SERVICE); connectedProtocol = 'bookoo'; } catch (e) {}
     }
-    if (!service) throw new Error('지원되는 저울 BLE 서비스(0xFFF0 / 0x0FFE)를 찾지 못했습니다.');
+    if (!service) {
+      try { service = await server.getPrimaryService(ACAIA_NEW_SERVICE); connectedProtocol = 'acaia'; } catch (e) {}
+      if (!service) { try { service = await server.getPrimaryService(ACAIA_OLD_SERVICE); connectedProtocol = 'acaia'; } catch (e) {} }
+    }
+    if (!service) throw new Error('지원되는 저울 BLE 서비스(Dot/Bookoo/Acaia)를 찾지 못했습니다.');
 
     const chars = await service.getCharacteristics();
     rxBuffer = [];
+    flowWin = [];
+    clearInterval(acaiaHeartbeatTimer);
+    acaiaHeartbeatTimer = null;
 
-    if (connectedProtocol === 'bookoo') {
+    if (connectedProtocol === 'acaia') {
+      const notifyChar = chars.find(c => c.uuid.toLowerCase() === ACAIA_NEW_NOTIFY) || chars.find(c => c.uuid.includes('2a80')) || chars.find(c => c.properties.notify);
+      const writeChar = chars.find(c => c.uuid.toLowerCase() === ACAIA_NEW_WRITE) || chars.find(c => c.uuid.includes('2a80')) || chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (!notifyChar) throw new Error('Acaia 무게 채널을 찾지 못했습니다.');
+      cmdChar = writeChar || null;
+
+      await notifyChar.startNotifications();
+      notifyChar.addEventListener('characteristicvaluechanged', (e) => {
+        parseAcaiaStream(new Uint8Array(e.target.value.buffer));
+      });
+
+      if (cmdChar) {
+        const sendRaw = async (pkt) => {
+          if (cmdChar.properties.writeWithoutResponse) await cmdChar.writeValueWithoutResponse(pkt);
+          else await cmdChar.writeValueWithResponse(pkt);
+        };
+        try {
+          await sendRaw(ACAIA_CMD.IDENTIFY);
+          await new Promise(r => setTimeout(r, 120));
+          await sendRaw(ACAIA_CMD.NOTIFY_REQ);
+        } catch (e) {}
+        acaiaHeartbeatTimer = setInterval(() => {
+          if (isConnected && cmdChar) sendRaw(ACAIA_CMD.HEARTBEAT).catch(() => {});
+        }, 2700);
+      }
+    } else if (connectedProtocol === 'bookoo') {
       const notifyChar = chars.find(c => c.uuid.includes('ff11')) || chars.find(c => c.properties.notify);
       const writeChar = chars.find(c => c.uuid.includes('ff12')) || chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
       if (!notifyChar) throw new Error('Bookoo 무게 채널(0xFF11)을 찾지 못했습니다.');
@@ -190,10 +291,11 @@ window.TimemoreDot = (function () {
     document.getElementById('scaleStatusText').textContent = device.name || '연결됨';
     window.AppCore.logPacket('SCALE', `${device.name || 'Scale'} 연결 (${connectedProtocol.toUpperCase()})`);
     if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
-    window.AppCore.showToast(`${device.name || (connectedProtocol === 'bookoo' ? 'Bookoo' : 'Timemore Dot')} 연결 완료`);
+    window.AppCore.showToast(`${device.name || connectedProtocol.toUpperCase()} 연결 완료`);
 
     device.addEventListener('gattserverdisconnected', () => {
       isConnected = false; cmdChar = null; lowBatWarned = false;
+      clearInterval(acaiaHeartbeatTimer); acaiaHeartbeatTimer = null;
       document.getElementById('scaleDot').className = 'w-2 h-2 rounded-full bg-gray-600 shrink-0';
       document.getElementById('scaleStatusText').textContent = '연결 끊김';
       document.getElementById('scaleBatteryBadge').textContent = '--%';
@@ -203,33 +305,10 @@ window.TimemoreDot = (function () {
     });
   }
 
-  async function trySilentReconnect() {
-    if (isConnected || isConnecting || !navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
-    isConnecting = true;
-    try {
-      const devs = await navigator.bluetooth.getDevices();
-      const target = devs.find(d => {
-        const n = (d.name || '').toUpperCase();
-        if (activeDriverId === 'timemore_dot') return n.startsWith('TIMEMORE');
-        if (activeDriverId === 'bookoo_themis') return n.includes('BOOKOO') || n.includes('THEMIS');
-        return n.startsWith('TIMEMORE') || n.includes('BOOKOO') || n.includes('THEMIS');
-      });
-      if (!target) return false;
-      await Promise.race([
-        bindConnectedScale(target),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
-      ]);
-      return true;
-    } catch (e) {
-      return false;
-    } finally {
-      isConnecting = false;
-    }
-  }
-
   async function connect() {
     if (isConnected && device) {
       wasPaired = false;
+      clearInterval(acaiaHeartbeatTimer); acaiaHeartbeatTimer = null;
       device.gatt.disconnect();
       return;
     }
@@ -240,18 +319,25 @@ window.TimemoreDot = (function () {
       filters = [{ namePrefix: 'TIMEMORE' }, { namePrefix: 'Timemore' }, { services: [DOT_SERVICE] }];
     } else if (activeDriverId === 'bookoo_themis') {
       filters = [{ namePrefix: 'BOOKOO' }, { namePrefix: 'Bookoo' }, { namePrefix: 'Themis' }, { services: [BOOKOO_SERVICE] }];
+    } else if (activeDriverId === 'acaia_lunar') {
+      filters = [
+        { namePrefix: 'ACAIA' }, { namePrefix: 'LUNAR' }, { namePrefix: 'PYXIS' }, { namePrefix: 'PEARL' },
+        { services: [ACAIA_OLD_SERVICE] }, { services: [ACAIA_NEW_SERVICE] }
+      ];
     } else {
       filters = [
         { namePrefix: 'TIMEMORE' }, { namePrefix: 'Timemore' },
         { namePrefix: 'BOOKOO' }, { namePrefix: 'Bookoo' }, { namePrefix: 'Themis' },
-        { services: [DOT_SERVICE] }, { services: [BOOKOO_SERVICE] }
+        { namePrefix: 'ACAIA' }, { namePrefix: 'LUNAR' }, { namePrefix: 'PYXIS' }, { namePrefix: 'PEARL' },
+        { services: [DOT_SERVICE] }, { services: [BOOKOO_SERVICE] },
+        { services: [ACAIA_OLD_SERVICE] }, { services: [ACAIA_NEW_SERVICE] }
       ];
     }
 
     try {
       const dev = await navigator.bluetooth.requestDevice({
         filters,
-        optionalServices: [DOT_SERVICE, BOOKOO_SERVICE]
+        optionalServices: [DOT_SERVICE, BOOKOO_SERVICE, ACAIA_OLD_SERVICE, ACAIA_NEW_SERVICE]
       });
       await bindConnectedScale(dev);
     } catch (err) {
@@ -271,7 +357,11 @@ window.TimemoreDot = (function () {
     getDrivers: () => Object.values(SCALE_DRIVERS),
     getDriverId: () => activeDriverId,
     setDriverId: (id) => { if (SCALE_DRIVERS[id]) { activeDriverId = id; try { localStorage.setItem(DRIVER_STORAGE_KEY, id); } catch (e) {} } },
-    forceDisconnect: () => { wasPaired = false; try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {} },
+    forceDisconnect: () => {
+      wasPaired = false;
+      clearInterval(acaiaHeartbeatTimer); acaiaHeartbeatTimer = null;
+      try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
+    },
     onAppResume: () => {}
   };
 })();
