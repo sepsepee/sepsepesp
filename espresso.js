@@ -593,11 +593,24 @@ window.EspressoApp = (function () {
     document.getElementById('connectMachineBtn').style.borderColor = 'rgba(52, 211, 153, 0.45)';
     if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
     window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
+    try {
+      const batSvc = await server.getPrimaryService(0x180f);
+      const batChar = await batSvc.getCharacteristic(0x2a19);
+      const batVal = await batChar.readValue();
+      if (batVal.byteLength >= 1) {
+        const pct = batVal.getUint8(0);
+        if (pct >= 0 && pct <= 100) document.getElementById('machineBatteryBadge').textContent = `${pct}%`;
+      }
+    } catch (e) {}
+
     const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
+    await waitMs(300);
+    await sendMachineCommand('7F 00 05 8C 08', '기기 정보 핸드셰이크');
+    await waitMs(200);
     await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
-    await waitMs(180);
+    await waitMs(200);
     await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
-    await waitMs(180);
+    await waitMs(200);
     await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
     setTimeout(() => {
       const mb = document.getElementById('machineBatteryBadge');
