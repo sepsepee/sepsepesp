@@ -151,7 +151,10 @@ window.TimemoreDot = (function () {
       const frame = rxBuffer.slice(0, frameLen);
       rxBuffer = rxBuffer.slice(frameLen);
 
-      if (cmd === 0x0c && frame.length >= 6) {
+      if (cmd === 0x08 && frame.length >= 5) {
+        const bat = frame[4] & 0x7f;
+        if (bat >= 0 && bat <= 100) updateBatteryUi(bat);
+      } else if (cmd === 0x0c && frame.length >= 6) {
         const evType = frame[4];
         if (evType === 0x05 && frame.length >= 11) {
           const val = (frame[5] & 0xff) | ((frame[6] & 0xff) << 8) | ((frame[7] & 0xff) << 16);
@@ -277,13 +280,29 @@ window.TimemoreDot = (function () {
       });
 
       if (cmdChar && isDotProtocol) {
+        const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
         try {
           await cmdChar.writeValueWithoutResponse(DOT_CMD.INIT_UNIT_G);
+          await waitMs(120);
           await cmdChar.writeValueWithoutResponse(DOT_CMD.INIT_MODE_STD);
+          await waitMs(120);
           await cmdChar.writeValueWithoutResponse(DOT_CMD.REQ_BATTERY);
+          setTimeout(() => {
+            const b = document.getElementById('scaleBatteryBadge');
+            if (isConnected && cmdChar && b && b.textContent === '--%') {
+              cmdChar.writeValueWithoutResponse(DOT_CMD.REQ_BATTERY).catch(() => {});
+            }
+          }, 1500);
         } catch (e) {}
       }
     }
+
+    try {
+      const batSvc = await server.getPrimaryService(0x180f);
+      const batChar = await batSvc.getCharacteristic(0x2a19);
+      const batVal = await batChar.readValue();
+      if (batVal.byteLength >= 1) updateBatteryUi(batVal.getUint8(0));
+    } catch (e) {}
 
     isConnected = true;
     document.getElementById('scaleDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0';
@@ -337,7 +356,7 @@ window.TimemoreDot = (function () {
     try {
       const dev = await navigator.bluetooth.requestDevice({
         filters,
-        optionalServices: [DOT_SERVICE, BOOKOO_SERVICE, ACAIA_OLD_SERVICE, ACAIA_NEW_SERVICE]
+        optionalServices: [DOT_SERVICE, BOOKOO_SERVICE, ACAIA_OLD_SERVICE, ACAIA_NEW_SERVICE, 0x180f]
       });
       await bindConnectedScale(dev);
     } catch (err) {

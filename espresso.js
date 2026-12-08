@@ -107,6 +107,7 @@ window.EspressoApp = (function () {
   let replayIdx = 0;
   let replayTargetSec = null;
   let isReplayRun = false;
+  let minExtractTemp = null;
   let lastChartPushMs = 0;
 
   function setMachineSyncState(synced) {
@@ -431,7 +432,18 @@ window.EspressoApp = (function () {
       machineState = state;
       if (tempC > 0 && tempC < 120) {
         currentMachineTemp = tempC;
-        document.getElementById('machineTempBadge').textContent = `${tempC}°C`;
+        const tb = document.getElementById('machineTempBadge');
+        tb.textContent = `${tempC}°C`;
+        if (isBrewing && !isWaitingForHeat) {
+          minExtractTemp = minExtractTemp === null ? tempC : Math.min(minExtractTemp, tempC);
+          if (brewMode === 'heatBrew' && (targetTemp - tempC) >= 3) {
+            tb.className = 'mono-num text-sky-300 font-extrabold';
+          } else {
+            tb.className = 'mono-num text-orange-400 font-extrabold';
+          }
+        } else {
+          tb.className = 'mono-num text-orange-400 font-extrabold';
+        }
       }
       if (bat >= 0 && bat <= 100) {
         const mb = document.getElementById('machineBatteryBadge');
@@ -582,11 +594,17 @@ window.EspressoApp = (function () {
     if (window.AppCore.updateConnectionSlimBar) window.AppCore.updateConnectionSlimBar();
     window.AppCore.showToast(`${machineDevice.name || '머신'} 연결 완료`);
     const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
-    await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
-    await waitMs(150);
-    await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
-    await waitMs(150);
     await sendMachineCommand('7F 00 05 84 00', '실시간 상태 조회');
+    await waitMs(180);
+    await sendMachineCommand('7F 00 05 99 15', '목표 온도 조회');
+    await waitMs(180);
+    await sendMachineCommand('7F 00 05 9B 17', '추출 프로파일 조회');
+    setTimeout(() => {
+      const mb = document.getElementById('machineBatteryBadge');
+      if (isMachineConnected && mb && mb.textContent === '--%') {
+        sendMachineCommand('7F 00 05 84 00', '배터리·상태 재조회');
+      }
+    }, 1500);
 
     clearInterval(statusPollTimer); statusPollTimer = null;
 
@@ -715,7 +733,7 @@ window.EspressoApp = (function () {
     if (window.TimemoreDot.isConnected()) await window.TimemoreDot.tare();
     currentWeight = 0.0; lastWeight = 0.0;
 
-    firstDropSec = null; flowSamples = []; lastSentFlow = flowSpeed; replayIdx = 0; lastChartPushMs = 0;
+    firstDropSec = null; flowSamples = []; minExtractTemp = null; lastSentFlow = flowSpeed; replayIdx = 0; lastChartPushMs = 0;
     const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.remove('hidden');
     const lfd = document.getElementById('liveFlowDisplay'); if (lfd) lfd.textContent = `${flowSpeed}/15`;
     const lfs = document.getElementById('liveFlowSlider'); if (lfs) lfs.value = flowSpeed;
@@ -779,6 +797,7 @@ window.EspressoApp = (function () {
   async function stopExtraction(byAutoStop = false, skipMachineCmd = false) {
     if (!isBrewing) return;
     isBrewing = false; isWaitingForHeat = false; isWaitingFirstDrop = false; isReplayRun = false;
+    const tb = document.getElementById('machineTempBadge'); if (tb) tb.className = 'mono-num text-orange-400 font-extrabold';
     clearInterval(timerInterval); clearInterval(simInterval); simInterval = null;
     const lfb = document.getElementById('liveFlowBar'); if (lfb) lfb.classList.add('hidden');
     clearTimeout(trailingFlowTimer);
@@ -811,6 +830,7 @@ window.EspressoApp = (function () {
       mode: brewMode, temp: targetTemp, flowSpeed, preInfuse: preInfuseSec, soak: soakSec,
       firstDropSec: firstDropSec !== null ? firstDropSec : undefined,
       avgFlow: flowSamples.length ? +(flowSamples.reduce((a, b) => a + b, 0) / flowSamples.length).toFixed(2) : undefined,
+      minTemp: minExtractTemp !== null ? minExtractTemp : undefined,
       points: chartPoints.slice(0, 180).map(p => ({ t: p.t, w: +p.w.toFixed(1), f: +p.f.toFixed(1), sf: p.sf }))
     };
   }

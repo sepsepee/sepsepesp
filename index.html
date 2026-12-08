@@ -465,7 +465,7 @@
         <p class="text-[11px] text-gray-400 mt-0.5">Smart Espresso Machine × Smart Scale Controller</p>
       </div>
       <div class="rounded-2xl bg-[#0c0e12] border border-gray-800 p-3 text-xs space-y-1.5 text-left">
-        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">202612050848</span></div>
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">버전</span><span class="mono-num font-bold text-orange-300">202612081038</span></div>
         <div class="flex items-center justify-between gap-2 whitespace-nowrap"><span class="text-gray-400 shrink-0">제작자</span><span class="font-bold text-white">Joseph. Y.</span></div>
       </div>
       <div class="grid grid-cols-2 gap-1.5">
@@ -792,7 +792,7 @@
                 <input type="checkbox" ${selectedLogIds.has(item.id) ? 'checked' : ''} onchange="window.AppCore.toggleLogSel(${item.id}, this.checked)" class="accent-cyan-400 w-3.5 h-3.5 mt-0.5 rounded shrink-0" />
                 <div class="min-w-0">
                   <div class="flex items-center gap-1 min-w-0"><span class="text-xs font-bold text-white truncate">${item.note}</span><button type="button" onclick="window.AppCore.openEditNoteModal(${item.id})" class="text-[10px] text-gray-400 hover:text-amber-300 shrink-0" title="기록 이름 수정">✏️</button></div>
-                  <div class="text-[10px] text-gray-500">${item.date} · ${item.temp}°C${item.type === 'espresso' ? ` · 유량 ${item.flowSpeed || 7} · 프리 ${item.preInfuse}s` : ''}${item.firstDropSec !== undefined && item.firstDropSec !== null ? ` · 첫방울 ${item.firstDropSec}s` : ''}${item.avgFlow ? ` · 평균 ${item.avgFlow}g/s` : ''}</div>
+                  <div class="text-[10px] text-gray-500">${item.date} · ${item.temp}°C${item.type === 'espresso' ? ` · 유량 ${item.flowSpeed || 7} · 프리 ${item.preInfuse}s` : ''}${item.firstDropSec !== undefined && item.firstDropSec !== null ? ` · 첫방울 ${item.firstDropSec}s` : ''}${item.avgFlow ? ` · 평균 ${item.avgFlow}g/s` : ''}${item.minTemp !== undefined ? ` · 최저 ${item.minTemp}°C` : ''}</div>
                 </div>
               </label>
               <div class="flex items-center gap-1 shrink-0">
@@ -1202,8 +1202,8 @@
   </script>
 
   <!-- Cursor AI · GitHub 관리를 위한 모듈 분리 스크립트 -->
-  <script src="./timemore-dot.js?v=202612050848"></script>
-  <script src="./espresso.js?v=202612050848"></script>
-  <script src="./brewing.js?v=202612050848"></script>
+  <script src="./timemore-dot.js?v=202612081038"></script>
+  <script src="./espresso.js?v=202612081038"></script>
+  <script src="./brewing.js?v=202612081038"></script>
 </body>
 </html>
